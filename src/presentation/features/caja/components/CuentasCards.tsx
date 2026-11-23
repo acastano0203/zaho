@@ -1,7 +1,6 @@
 import { useUI } from '../../../store/UIStore'
 import { useSession } from '../../../store/SessionStore'
 import { Button } from '../../../components/ui/Button'
-import { IconEdit, IconPlus } from '../../../components/ui/Icons'
 import { cop } from '../../../../shared/lib/format'
 import { fd } from '../../../../shared/lib/dates'
 import type { TipoCuenta } from '../../../../domain/entities'
@@ -24,12 +23,8 @@ export function CuentasCards() {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <span className="block truncate text-[11px] uppercase tracking-[0.22em] text-char">{c.nombre}</span>
-                <span className="text-[11px] text-taupe">{TIPO_CUENTA[c.tipo]}{c.metodos.length ? ' · ' + c.metodos.join(', ') : ''}</span>
+                <span className="text-[11px] text-taupe">{TIPO_CUENTA[c.tipo]}</span>
               </div>
-              {can('caja.editar') && (
-                <Button size="sm" variant="ghost" className="md:w-8 md:px-0" aria-label={'Editar ' + c.nombre} title="Editar cuenta"
-                  onClick={() => ui.openModal({ type: 'cuenta', id: c.id })}><IconEdit size={15} /></Button>
-              )}
             </div>
             <span className={'font-display text-lg tabular ' + (saldo < 0 ? 'text-bad' : 'text-ink')}>{cop(saldo)}</span>
             <span className="text-xs text-taupe tabular">Hoy <span className="text-util">+{cop(entradasHoy)}</span> · <span className="text-bad">−{cop(salidasHoy)}</span></span>
@@ -43,12 +38,7 @@ export function CuentasCards() {
       <div className="flex min-w-0 flex-col justify-between gap-2 rounded-md border border-char bg-char p-4 text-sand">
         <span className="text-[11px] uppercase tracking-[0.22em] text-fog">Total disponible</span>
         <span className="font-display text-lg text-cream tabular">{cop(total)}</span>
-        {can('caja.editar') && (
-          <button type="button" onClick={() => ui.openModal({ type: 'cuenta' })}
-            className="inline-flex h-9 items-center gap-1.5 self-start text-xs text-sand underline underline-offset-4 hover:text-cream">
-            <IconPlus size={14} />Agregar cuenta
-          </button>
-        )}
+        <span className="text-xs text-sand">Caja + Nequi + Bancolombia</span>
       </div>
     </div>
   )

@@ -8,6 +8,9 @@
 --    · configuración del negocio y plantillas de WhatsApp
 --    · catálogos: marcas, categorías, bodegas, métodos de pago y cuentas de caja (saldo en 0)
 --
+--  Requiere la migración 11 (compras, movimientos de dinero y saldos iniciales).
+--  Después de limpiar, entra a la app → Saldos iniciales para empezar.
+--
 --  Pegar en Supabase → SQL Editor → Run.  NO SE PUEDE DESHACER.
 --  Si algo falla, no se borra nada (todo el borrado es un solo bloque atómico).
 -- =====================================================================
@@ -29,6 +32,14 @@ begin
     insert into public.perfiles (id, nombre, email, rol_id, activo)
     values (v_id, split_part(c_email, '@', 1), c_email, v_admin, true);
   end if;
+
+  -- Dinero, compras y saldos iniciales (migración 11)
+  delete from public.movimientos_dinero;
+  delete from public.pagos_proveedor;
+  delete from public.cuentas_pagar;
+  delete from public.compra_items;
+  delete from public.compras;
+  delete from public.apertura;
 
   -- Caja (las cuentas se conservan; su saldo inicial vuelve a 0 y abren hoy)
   delete from public.movimientos_caja;
@@ -67,12 +78,16 @@ begin
   -- Roles creados durante las pruebas (se conservan los 3 base)
   delete from public.roles where nombre not in ('Administrador', 'Vendedor', 'Cobrador');
 
-  -- Consecutivos desde el inicio: V-1001, G-01, O-101
+  -- Consecutivos desde el inicio: V-1001, G-01, O-101, C-001, P-0001
   alter sequence public.ventas_numero_seq  restart with 1001;
   alter sequence public.salidas_numero_seq restart with 1;
   alter sequence public.cuentas_numero_seq restart with 1;
   alter sequence public.pedidos_numero_seq restart with 101;
   alter sequence public.movimientos_inventario_id_seq restart with 1;
+  alter sequence public.compras_numero_seq restart with 1;
+  alter sequence public.cuentas_pagar_numero_seq restart with 1;
+  alter sequence public.productos_codigo_seq restart with 1;
+  alter sequence public.movimientos_dinero_id_seq restart with 1;
 end $$;
 
 -- Resultado: todo en 0 excepto usuarios (1) y la configuración
@@ -87,5 +102,8 @@ union all select 'Cuentas en cartera', count(*), null from public.cuentas_cobrar
 union all select 'Salidas', count(*), null from public.salidas
 union all select 'Pedidos', count(*), null from public.pedidos
 union all select 'Movimientos de caja', count(*), null from public.movimientos_caja
+union all select 'Compras', count(*), null from public.compras
+union all select 'Movimientos de dinero', count(*), null from public.movimientos_dinero
+union all select 'Saldos iniciales', count(*), null from public.apertura
 union all select 'Cuentas de caja', count(*), string_agg(nombre || ' $' || saldo_inicial, ', ') from public.cuentas_dinero
 union all select 'Marcas (catálogo)', count(*), string_agg(nombre, ', ' order by nombre) from public.marcas;

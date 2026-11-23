@@ -17,11 +17,14 @@ Datos iniciales: [`supabase/seed.sql`](../supabase/seed.sql)
 4e. Nueva query → pega `supabase/migrations/20261120000009_categorias.sql` → **Run** (agrega la categoría Zapatos; las demás se crean desde la app).
 4f. Nueva query → pega `supabase/migrations/20261120000010_recibir_pedido.sql` → **Run** (recibir pedidos con las cantidades que realmente llegaron; suma al stock existente).
 4g. Nueva query → pega `seed.sql` → **Run** (solo configuración y catálogos; se puede repetir sin duplicar).
+4h. Nueva query → pega `supabase/migrations/20261123000011_flujo_contable.sql` → **Run** (flujo contable: saldos iniciales, compras, cuentas por pagar, gastos por concepto, movimientos de dinero, costo promedio y reporte del ejercicio. Ver «Flujo contable» abajo). Se puede volver a ejecutar.
+4i. Nueva query → pega `supabase/migrations/20261124000012_cuadre_estricto.sql` → **Run** (cuadre estricto: descuento a cliente y deuda incobrable como gasto, y bloqueo en la base de todo cambio manual que descuadre). Se puede volver a ejecutar.
 5. **Authentication → Users → Add user**: crea tu usuario. El **primer** usuario queda como **Administrador**; los demás se crean desde la app (módulo Usuarios).
 6. Despliega la Edge Function que crea usuarios (requiere el CLI vinculado al proyecto, ver opción B): `npx supabase functions deploy admin-usuarios`.
 7. Recomendado: **Authentication → Providers → Email → desactiva "Allow new users to sign up"**. Aunque alguien se registre por su cuenta, su perfil queda inactivo y sin rol.
 8. Verifica: pega [`supabase/verificacion.sql`](../supabase/verificacion.sql) en el SQL Editor → **Run**. Todos los chequeos deben salir ✅.
-9. Para **borrar todos los datos** y dejar solo un usuario administrador: [`supabase/limpieza.sql`](../supabase/limpieza.sql) (cambia el correo al inicio del script). No se puede deshacer.
+8b. Flujo contable: con la base vacía (recién limpiada, sin saldos iniciales), pega [`supabase/verificacion_flujo.sql`](../supabase/verificacion_flujo.sql) → **Run**. Carga datos de prueba (saldos iniciales, 2 compras, 3 ventas, 1 abono, 1 pago a proveedor, 2 gastos), verifica que el inventario, los saldos y el patrimonio cuadren, y **deshace todo**: no deja datos.
+9. Para **borrar todos los datos** y dejar solo un usuario administrador: [`supabase/limpieza.sql`](../supabase/limpieza.sql) (cambia el correo al inicio del script; requiere la migración 11). No se puede deshacer. Después, entra a la app → **Saldos iniciales**.
 
 **Opción B — Supabase CLI**
 ```bash
@@ -164,6 +167,42 @@ erDiagram
     bool automatico
   }
 ```
+
+## Flujo contable (migración 11)
+
+`saldos iniciales → compras → inventario → ventas → gastos → reportes → cierre del ejercicio`
+
+| Regla | Cómo se cumple |
+|---|---|
+| Inventario sin marca, color ni bodega | Columnas opcionales (no se borraron). Una sola ubicación interna (`app.bodega_principal()`). `v_inventario` da una fila por producto. |
+| Nadie edita el inventario a mano | Sin políticas de escritura en `productos`, `existencias` y `movimientos_inventario`; `ajustar_stock`, `trasladar_stock`, `crear_producto`, `avanzar_pedido` y `recibir_pedido` revocadas. Solo `registrar_compra`, `registrar_venta`, `anular_venta` y `cargar_saldos_iniciales` lo mueven. |
+| Costo promedio ponderado | Cada producto lleva `valor_inventario`; cada movimiento del kardex trae `valor` (+ compra a costo, − costo de lo vendido). `costo = valor / cantidad`. La venta guarda `costo_total` por línea (la última unidad se lleva el valor que queda: sin descuadres por redondeo). |
+| 3 cuentas de dinero | Caja, Nequi y Bancolombia (las demás se desactivan). Medios de pago = cuentas. |
+| Todo movimiento de dinero en una tabla | `movimientos_dinero` (fecha, cuenta, ingreso/egreso, origen, valor, documento de origen con FK en cascada). Ventas de contado y compras de contado lo insertan en su RPC; abonos, pagos a proveedores, gastos y traslados por trigger. `v_libro_caja` y `v_saldos_caja` leen solo de ahí. |
+| Operaciones atómicas | Cada operación es una función RPC (una transacción). |
+| Saldos iniciales una sola vez | Tabla `apertura` (fila única). Las operaciones exigen apertura y fecha ≥ apertura (`app.exigir_apertura`). |
+| Arqueo | Solo registra la diferencia; ya no crea ajustes. |
+| Cuadre estricto (migración 12) | Nada cambia el patrimonio sin una operación contable. Para bajar una deuda se usa `registrar_ajuste_cartera` (descuento o incobrable): un abono con `ajuste` que no mueve dinero y es gasto del periodo. La base rechaza: cambiar valor/tipo/fecha de una cuenta por cobrar o borrarla, editar o borrar ventas fuera de `anular_venta`, editar gastos, crear "otros ingresos", editar cuentas de dinero y crear cuentas manuales. Lo que cuadra solo sigue permitido: anular venta, borrar un gasto, quitar un recargo, borrar un traslado. El reporte además compara el inventario con su kardex. |
+
+| Tabla / vista nueva | Para qué sirve |
+|---|---|
+| `apertura` | Fecha y patrimonio inicial. |
+| `compras`, `compra_items` | Factura de compra con varios productos (costo, precio contado, precio crédito). |
+| `cuentas_pagar`, `pagos_proveedor`, `v_cuentas_pagar` | Deudas con proveedores (compras a crédito y saldos iniciales) y sus pagos. |
+| `conceptos_gasto` | Lista editable: Arriendo, Servicios, Transporte, Nómina, Otros. `salidas.concepto_gasto_id`. |
+| `movimientos_dinero` | Fuente única de los saldos de Caja, Nequi y Bancolombia. |
+| `v_kardex` | Historial por producto con saldo acumulado en unidades y valor. |
+
+| RPC | Qué hace |
+|---|---|
+| `cargar_saldos_iniciales(p)` | Dinero, inventario, cartera y cuentas por pagar iniciales. Una sola vez (`configuracion.editar`). |
+| `registrar_compra(p)` | Crea productos nuevos, suma inventario y valor, actualiza precios; contado → sale dinero, crédito → cuenta por pagar (`compras.crear`). |
+| `registrar_pago_proveedor(...)` | Abono o pago total a una cuenta por pagar (`compras.crear`). |
+| `registrar_venta(p)` | Fecha, precio editable por línea, valida stock, costo del momento; contado → entra dinero, crédito → cartera (+ abono inicial y plan). |
+| `registrar_abono(...)` | Abono a cartera con fecha y cuenta de dinero. |
+| `registrar_gasto(...)` | Gasto con concepto; sale el dinero. |
+| `registrar_ajuste_cartera(...)` | Descuento al cliente o deuda incobrable: baja la deuda (repartida en cuotas), no mueve dinero, es gasto (`cartera.editar`). |
+| `reporte_ejercicio(desde, hasta)` | Estado de resultados, balance inicial y final, movimiento de cada cuenta, resumen (top 10, clientes y proveedores con saldo) y cuadre `patrimonio inicial + utilidad = patrimonio final` (`reportes.ver`). |
 
 ## Diccionario de entidades
 

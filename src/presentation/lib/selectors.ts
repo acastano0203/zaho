@@ -8,7 +8,7 @@ export const prodOf = (d: AppData, id: string) => d.products.find(x => x.id === 
 export const itemsLabel = (d: AppData, s: Pick<Sale, 'items'>) =>
   s.items.map(i => {
     const p = prodOf(d, i.pid)
-    return (p ? p.name + ' T' + p.size : '—') + (i.qty > 1 ? ' ×' + i.qty : '')
+    return (p ? p.name + (p.size ? ' T' + p.size : '') : '—') + (i.qty > 1 ? ' ×' + i.qty : '')
   }).join(', ')
 
 export function saleStatus(s: Sale, r: CarRow | undefined) {

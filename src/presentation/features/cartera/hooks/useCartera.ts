@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { must, useApp } from '../../../store/AppStore'
 import { buildCarRows } from '../../../../domain/rules/finance'
-import { applyPaymentPlan, registerPayment, saveFollowUp } from '../../../../application/use-cases/cartera'
+import { applyPaymentPlan, registerAdjustment, registerPayment, saveFollowUp } from '../../../../application/use-cases/cartera'
 import { cop, norm } from '../../../../shared/lib/format'
 import type { AppData, CarRow, Freq, TemplateKey } from '../../../../domain/entities'
 import { addGestion, agregarRecargo, agregarRecargos, applyPlan, deleteCartera, eliminarRecargo, registerAbono, saveGestion, updateCartera, updateTemplate, type CarteraEditForm, type RecargoForm } from '../services/carteraService'
@@ -34,8 +34,15 @@ const rowOf = (d: AppData, cid: string) => {
 const entryOf = (d: AppData, cid: string) => d.cartera.find(x => x.id === cid)
 
 export function useCarteraActions() {
-  const { commit } = useApp()
+  const { commit, run, carRows } = useApp()
   return {
+    /** Descuento o deuda incobrable (se guarda directo en la base y recarga) */
+    ajuste: (cid: string, val: number, motivo: 'descuento' | 'incobrable', date: string, note: string) => {
+      const row = carRows.find(x => x.c.id === cid)
+      if (!row) return Promise.resolve(false)
+      return run(async r => must(await registerAdjustment(r, row, val, motivo, date, note)),
+        (motivo === 'descuento' ? 'Descuento de ' : 'Deuda incobrable por ') + cop(val) + ' · quedó como gasto en el estado de resultados')
+    },
     recargo: (cid: string, f: RecargoForm) => commit(d => agregarRecargo(d, cid, f), async (r, _b, after) => {
       const rec = entryOf(after, cid)?.recargos?.slice(-1)[0]
       if (!rec) return
@@ -75,13 +82,10 @@ export function useCarteraActions() {
     update: (cid: string, f: CarteraEditForm) => commit(d => updateCartera(d, cid, f), async (r, before, after) => {
       const a = entryOf(after, cid), b = entryOf(before, cid)
       if (!a || !b) return
-      const last = a.plan?.[a.plan.length - 1], lastB = b.plan?.[b.plan.length - 1]
       await r.cartera.update(cid, {
         client: a.client, phone: a.phone, nota: a.nota ?? '',
         ...(a.kind === 'manual' && { concepto: a.concepto }),
-        ...(a.kind !== 'venta' && a.total !== undefined && { total: a.total }),
         ...(a.due !== b.due && { due: a.due }),
-        ...(last?.id && lastB && last.amount !== lastB.amount && { cuota: { id: last.id, amount: last.amount } }),
       })
     }),
     remove: (cid: string) => commit(d => deleteCartera(d, cid), r => r.cartera.remove(cid)),

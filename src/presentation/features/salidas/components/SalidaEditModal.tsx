@@ -18,7 +18,7 @@ export function SalidaEditModal({ id }: { id: string }) {
   const ui = useUI()
   const { update } = useSalidaActions()
   const g = data.salidas.find(x => x.id === id)
-  const [f, setF] = useState<SalidaEditForm>({ tipo: g?.tipo || 'operativo', otro: g?.otro || '', desc: g?.desc || '', val: String(g?.val || ''), date: g?.date || '', met: g?.met || 'Efectivo' })
+  const [f, setF] = useState<SalidaEditForm>({ tipo: g?.tipo || 'operativo', otro: g?.otro || '', desc: g?.desc || '', val: String(g?.val || ''), date: g?.date || '', met: g?.met || 'Caja' })
   if (!g) return null
 
   return (

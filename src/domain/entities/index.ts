@@ -17,11 +17,18 @@ export interface Product {
   wh: string
   stock: number
   min: number
+  /** Costo promedio ponderado */
   cost: number
+  /** Precio de venta de contado */
   price: number
+  /** Precio de venta a crédito */
+  priceCredit?: number
+  /** Valor del inventario a costo (cantidad × costo promedio) */
+  value?: number
 }
 
-export interface SaleItem { pid: string; qty: number; price: number }
+/** `cost`: costo total de la línea guardado al vender (costo promedio del momento × cantidad) */
+export interface SaleItem { pid: string; qty: number; price: number; cost?: number }
 
 export interface Sale {
   id: string
@@ -37,7 +44,8 @@ export interface Sale {
 }
 
 export interface Alloc { n: number; val: number }
-export interface Abono { id?: string; date: string; val: number; label: string; met?: string; alloc?: Alloc[] }
+/** `ajuste`: descuento al cliente o deuda incobrable (baja la deuda sin entrar dinero; es gasto) */
+export interface Abono { id?: string; date: string; val: number; label: string; met?: string; alloc?: Alloc[]; ajuste?: 'descuento' | 'incobrable' }
 export interface Gestion { date: string; tipo: string; nota: string; promesa?: string | null }
 /** Recargo por mora: porcentaje sobre lo vencido o valor fijo */
 export interface RecargoMora {
@@ -98,6 +106,8 @@ export interface Salida {
   met: string
   file: string
   to: string
+  /** Concepto del gasto (Arriendo, Servicios, Transporte, Nómina, Otros…) */
+  concepto?: string
 }
 
 export type OrderStatus = 'Enviado' | 'Confirmado' | 'Recibido'
@@ -144,6 +154,26 @@ export interface AppData {
   cuentas: CuentaDinero[]
   movCaja: MovCaja[]
   cierres: CierreCaja[]
+  /** Modo Supabase: libro de dinero (tabla movimientos_dinero), fuente única de los saldos */
+  libro?: MovDinero[]
+  /** Saldos iniciales cargados (null = pendientes) */
+  apertura?: Apertura | null
+}
+
+/** Saldos iniciales: fecha de apertura y patrimonio con el que arrancó la tienda */
+export interface Apertura { fecha: string; patrimonio: number }
+
+/** Una línea de movimientos_dinero */
+export interface MovDinero {
+  id: string
+  date: string
+  cuentaId: string
+  tipo: TipoMov
+  origen: string
+  concepto: string
+  val: number
+  refId?: string
+  referencia?: string
 }
 
 /** Fila calculada de cartera */

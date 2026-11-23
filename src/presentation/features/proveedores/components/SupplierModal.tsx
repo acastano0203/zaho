@@ -9,7 +9,6 @@ import { isEmail, nitDV } from '../../../../domain/rules/documentos'
 import type { DocTipo } from '../../../../domain/entities'
 import type { SupplierForm } from '../services/suppliersService'
 import { useSupplierActions } from '../hooks/useSuppliers'
-import { BrandPicker } from './BrandPicker'
 
 const Section = ({ children }: { children: string }) => (
   <span className="-mb-1 border-b border-line pb-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-ink">{children}</span>
@@ -61,7 +60,6 @@ export function SupplierModal({ id }: { id?: string }) {
         <Input autoComplete="street-address" placeholder="Calle 10 # 43-25, Medellín" value={f.address} onChange={e => set('address', e.target.value)} />
       </Field>
 
-      <BrandPicker value={f.brands} onChange={brands => set('brands', brands)} supplierId={id} />
 
       <Section>Contacto</Section>
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">

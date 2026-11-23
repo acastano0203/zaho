@@ -13,11 +13,12 @@ import type { AppData, CuentaDinero, MovCaja, TipoMov } from '../entities'
 import { saleTotal } from './finance'
 
 export type OrigenLinea =
-  | 'inicial' | 'venta' | 'abono' | 'recuperado' | 'gasto' | 'prestamo' | 'manual' | 'traslado' | 'ajuste'
+  | 'inicial' | 'venta' | 'abono' | 'recuperado' | 'gasto' | 'prestamo' | 'manual' | 'traslado' | 'ajuste' | 'compra' | 'pago_proveedor'
 
 export const ORIGEN_LABEL: Record<OrigenLinea, string> = {
   inicial: 'Saldo inicial', venta: 'Venta de contado', abono: 'Abono de cliente', recuperado: 'Préstamo recuperado',
   gasto: 'Gasto', prestamo: 'Préstamo entregado', manual: 'Otro ingreso', traslado: 'Traslado', ajuste: 'Ajuste de arqueo',
+  compra: 'Compra de contado', pago_proveedor: 'Pago a proveedor',
 }
 
 export const CATEGORIAS_INGRESO = ['Aporte de capital', 'Préstamo recibido', 'Devolución de proveedor', 'Otro ingreso']
@@ -43,16 +44,39 @@ export interface LineaCaja {
 
 /** Cuenta que recibe el dinero de un medio de pago (si nadie lo tiene, la primera de efectivo) */
 export function cuentaPorMetodo(cuentas: CuentaDinero[], met: string | undefined): CuentaDinero | undefined {
-  const m = met || 'Efectivo'
+  const m = met || 'Caja'
   return cuentas.find(c => c.metodos.includes(m)) ?? cuentas.find(c => c.tipo === 'efectivo') ?? cuentas[0]
 }
 
-const ORDEN: Record<OrigenLinea, number> = { inicial: 0, venta: 1, abono: 1, recuperado: 1, manual: 1, traslado: 2, gasto: 3, prestamo: 3, ajuste: 4 }
+const ORDEN: Record<OrigenLinea, number> = { inicial: 0, venta: 1, abono: 1, recuperado: 1, manual: 1, traslado: 2, gasto: 3, prestamo: 3, ajuste: 4, compra: 3, pago_proveedor: 3 }
 
-/** Todas las líneas del libro, en orden cronológico, con saldos acumulados */
+/** Acumula saldos por cuenta y total sobre líneas ya ordenadas */
+function conSaldos(lineas: Omit<LineaCaja, 'saldoCuenta' | 'saldoTotal'>[]): LineaCaja[] {
+  const saldo = new Map<string, number>()
+  let total = 0
+  return lineas.map(l => {
+    const delta = l.tipo === 'ingreso' ? l.val : -l.val
+    saldo.set(l.cuentaId, (saldo.get(l.cuentaId) ?? 0) + delta)
+    total += delta
+    return { ...l, saldoCuenta: saldo.get(l.cuentaId)!, saldoTotal: total }
+  })
+}
+
+/**
+ * Todas las líneas del libro, en orden cronológico, con saldos acumulados.
+ * Con Supabase el libro viene de movimientos_dinero (lo que cuadra con los reportes);
+ * en el modo local de prueba se arma con los documentos.
+ */
 export function libroCaja(d: AppData): LineaCaja[] {
   const cuentas = d.cuentas
   if (!cuentas.length) return []
+  if (d.libro) {
+    const activas = new Set(cuentas.map(c => c.id))
+    return conSaldos(d.libro.filter(m => activas.has(m.cuentaId)).map(m => ({
+      key: 'md-' + m.id, date: m.date, cuentaId: m.cuentaId, tipo: m.tipo, origen: (m.origen in ORIGEN_LABEL ? m.origen : 'manual') as OrigenLinea,
+      concepto: m.concepto, val: m.val, refId: m.referencia ?? m.refId,
+    })))
+  }
   const raw: Omit<LineaCaja, 'saldoCuenta' | 'saldoTotal'>[] = []
   const push = (l: Omit<LineaCaja, 'saldoCuenta' | 'saldoTotal' | 'cuentaId'>, met: string | undefined) => {
     const c = cuentaPorMetodo(cuentas, met)
@@ -67,6 +91,7 @@ export function libroCaja(d: AppData): LineaCaja[] {
     push({ key: 'v-' + s.id, date: s.date, tipo: 'ingreso', origen: 'venta', concepto: 'Venta ' + s.id + ' · ' + s.client, val: saleTotal(s), refId: s.id }, s.met)
   })
   d.cartera.forEach(c => c.abonos.forEach((a, i) => {
+    if (a.ajuste) return
     const rec = c.kind === 'prestamo'
     push({
       key: 'a-' + c.id + '-' + i, date: a.date, tipo: 'ingreso', origen: rec ? 'recuperado' : 'abono',
@@ -84,15 +109,7 @@ export function libroCaja(d: AppData): LineaCaja[] {
   const inicio = new Map(cuentas.map(c => [c.id, c.fechaInicial]))
   const validas = raw.filter(l => l.origen === 'inicial' || l.date >= (inicio.get(l.cuentaId) ?? ''))
   validas.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : ORDEN[a.origen] - ORDEN[b.origen]))
-
-  const saldo = new Map<string, number>()
-  let total = 0
-  return validas.map(l => {
-    const delta = l.tipo === 'ingreso' ? l.val : -l.val
-    saldo.set(l.cuentaId, (saldo.get(l.cuentaId) ?? 0) + delta)
-    total += delta
-    return { ...l, saldoCuenta: saldo.get(l.cuentaId)!, saldoTotal: total }
-  })
+  return conSaldos(validas)
 }
 
 /** Saldo de una cuenta al final de un día (incluido) */
@@ -146,7 +163,7 @@ export function grupoMovimiento(movs: MovCaja[], id: string) {
 
 /** Cuentas por defecto al iniciar */
 export const cuentasPorDefecto = (fecha: string): CuentaDinero[] => [
-  { id: 'cta-efectivo', nombre: 'Caja general', tipo: 'efectivo', saldoInicial: 0, fechaInicial: fecha, metodos: ['Efectivo'] },
+  { id: 'cta-efectivo', nombre: 'Caja', tipo: 'efectivo', saldoInicial: 0, fechaInicial: fecha, metodos: ['Caja'] },
   { id: 'cta-nequi', nombre: 'Nequi', tipo: 'billetera', saldoInicial: 0, fechaInicial: fecha, metodos: ['Nequi'] },
-  { id: 'cta-banco', nombre: 'Bancolombia', tipo: 'banco', saldoInicial: 0, fechaInicial: fecha, metodos: ['Bancolombia', 'Transferencia', 'Tarjeta'] },
+  { id: 'cta-banco', nombre: 'Bancolombia', tipo: 'banco', saldoInicial: 0, fechaInicial: fecha, metodos: ['Bancolombia'] },
 ]

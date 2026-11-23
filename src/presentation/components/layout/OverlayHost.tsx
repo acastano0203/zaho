@@ -1,7 +1,7 @@
 import { useUI } from '../../store/UIStore'
 import { SaleDrawer } from '../../features/ventas/components/SaleDrawer'
 import { SaleDetailDrawer } from '../../features/ventas/components/SaleDetailDrawer'
-import { ProductDrawer } from '../../features/inventario/components/ProductDrawer'
+import { KardexDrawer } from '../../features/inventario/components/KardexDrawer'
 import { ClientDrawer } from '../../features/clientes/components/ClientDrawer'
 import { ClientFormModal } from '../../features/clientes/components/ClientFormModal'
 import { CarteraDrawer } from '../../features/cartera/components/CarteraDrawer'
@@ -19,6 +19,7 @@ import { BrandModal } from '../../features/proveedores/components/BrandModal'
 import { OrderEditModal } from '../../features/pedidos/components/OrderEditModal'
 import { SalidaEditModal } from '../../features/salidas/components/SalidaEditModal'
 import { CarteraEditModal } from '../../features/cartera/components/CarteraEditModal'
+import { AjusteCarteraModal } from '../../features/cartera/components/AjusteCarteraModal'
 import { UserModal } from '../../features/usuarios/components/UserModal'
 import { PasswordModal } from '../../features/usuarios/components/PasswordModal'
 import { RoleModal } from '../../features/usuarios/components/RoleModal'
@@ -39,7 +40,7 @@ export function OverlayHost() {
     <>
       {d?.type === 'sale' && <SaleDrawer key={dk} editId={d.editId} clientId={d.clientId} />}
       {d?.type === 'saleDetail' && <SaleDetailDrawer key={dk} id={d.id} />}
-      {d?.type === 'product' && <ProductDrawer key={dk} id={d.id} />}
+      {d?.type === 'product' && <KardexDrawer key={dk} id={d.id} />}
       {d?.type === 'client' && <ClientDrawer key={dk} id={d.id} />}
       {d?.type === 'cartera' && <CarteraDrawer key={dk} cid={d.cid} sec={d.sec} />}
       {d?.type === 'salida' && <SalidaDrawer key={dk} kind={d.kind} origin={d.origin} />}
@@ -58,6 +59,7 @@ export function OverlayHost() {
       {m?.type === 'orderEdit' && <OrderEditModal key={mk} id={m.id} />}
       {m?.type === 'salidaEdit' && <SalidaEditModal key={mk} id={m.id} />}
       {m?.type === 'carteraEdit' && <CarteraEditModal key={mk} cid={m.cid} />}
+      {m?.type === 'carteraAjuste' && <AjusteCarteraModal key={mk} cid={m.cid} />}
       {m?.type === 'user' && <UserModal key={mk} id={m.id} />}
       {m?.type === 'userPassword' && <PasswordModal key={mk} id={m.id} />}
       {m?.type === 'role' && <RoleModal key={mk} id={m.id} />}

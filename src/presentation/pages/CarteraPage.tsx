@@ -30,13 +30,7 @@ export default function CarteraPage() {
 
   return (
     <>
-      <PageHeader title="Cartera" sub="Créditos a clientes y préstamos por recuperar"
-        actions={
-          <>
-            <Button onClick={() => ui.openDrawer({ type: 'salida', kind: 'prestamo', origin: 'cartera' })}><IconLoan size={16} />Registrar préstamo</Button>
-            <Button variant="dark" onClick={() => ui.openDrawer({ type: 'salida', kind: 'deuda', origin: 'cartera' })}><IconPlus size={16} />Cuenta por cobrar</Button>
-          </>
-        } />
+      <PageHeader title="Cartera" sub="Ventas a crédito y saldos iniciales · los abonos entran a Caja, Nequi o Bancolombia" />
       <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">
         <KpiCard label="Total por cobrar" value={cop(s.total)} sub={s.totalN + ' cuentas abiertas'} />
         <KpiCard label="Vencida" value={cop(s.ven)} sub={s.venN + ' clientes en mora'} />

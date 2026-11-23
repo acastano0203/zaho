@@ -12,9 +12,9 @@ export class SupabaseSalidas implements SalidaRepository {
   async list() {
     const [rows, metodo] = await Promise.all([
       supabase().from('salidas')
-        .select('codigo, fecha, tipo, tipo_otro, descripcion, valor, metodo_pago_id, beneficiario, comprobante_path')
+        .select('codigo, fecha, tipo, tipo_otro, descripcion, valor, metodo_pago_id, beneficiario, comprobante_path, conceptos_gasto(nombre)')
         .order('fecha', { ascending: false }).order('numero', { ascending: false })
-        .then(r => unwrap(r) as SalidaRow[]),
+        .then(r => unwrap(r) as unknown as SalidaRow[]),
       this.catalog.namer('metodos_pago'),
     ])
     return rows.map(r => toSalida(r, metodo))

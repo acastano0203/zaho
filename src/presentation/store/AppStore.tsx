@@ -38,6 +38,11 @@ interface AppCtx {
   /** Modo Supabase: estado de la carga de datos */
   sync: { status: SyncStatus; error: string; saving: boolean }
   reload: () => Promise<void>
+  /**
+   * Operación directa contra la base (pantallas del flujo contable): espera la respuesta,
+   * muestra el mensaje o el error y recarga los datos. Devuelve true si se guardó.
+   */
+  run: <T>(fn: (r: Repositories) => Promise<T>, okMsg?: string | ((v: T) => string)) => Promise<boolean>
 }
 
 const Ctx = createContext<AppCtx | null>(null)
@@ -158,9 +163,26 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     toast('Datos locales borrados')
   }, [toast, remote, reload])
 
+  const run = useCallback(async <T,>(fn: (r: Repositories) => Promise<T>, okMsg?: string | ((v: T) => string)) => {
+    if (!remote) { toast('Esta función necesita la base de datos (Supabase)'); return false }
+    setSync(s => ({ ...s, saving: true }))
+    try {
+      await queue.current
+      const v = await fn(getRepositories())
+      if (okMsg) toast(typeof okMsg === 'function' ? okMsg(v) : okMsg)
+      await reload()
+      return true
+    } catch (e) {
+      toast(errMsg(e))
+      return false
+    } finally {
+      setSync(s => ({ ...s, saving: pending.current > 0 }))
+    }
+  }, [remote, toast, reload])
+
   const carRows = useMemo(() => buildCarRows(data), [data])
 
-  return <Ctx.Provider value={{ data, carRows, commit, toast, toastMsg, reset, sync, reload }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ data, carRows, commit, toast, toastMsg, reset, sync, reload, run }}>{children}</Ctx.Provider>
 }
 
 export function useApp() {

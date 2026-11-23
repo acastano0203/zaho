@@ -61,17 +61,13 @@ export function registrarArqueo(d: AppData, f: ArqueoForm): Result {
   const sistema = saldoAl(libroCaja(d), c.id, T)
   const dif = contado - sistema
   const cierreId = uid('A-')
-  const movs: MovCaja[] = dif === 0 ? [] : [{
-    id: uid('M-'), date: T, cuentaId: c.id, tipo: dif > 0 ? 'ingreso' : 'egreso', origen: 'ajuste', categoria: 'Arqueo',
-    concepto: (dif > 0 ? 'Sobrante' : 'Faltante') + ' en arqueo de ' + c.nombre + (f.nota.trim() ? ' · ' + f.nota.trim() : ''), val: Math.abs(dif), cierreId,
-  }]
+  // El arqueo solo REGISTRA la diferencia: no cambia el saldo. Si el faltante es real, se registra como gasto.
   return {
     data: {
       ...d,
       cierres: [...d.cierres, { id: cierreId, date: T, cuentaId: c.id, saldoSistema: sistema, saldoContado: contado, nota: f.nota.trim(), conteo: f.conteo }],
-      movCaja: [...d.movCaja, ...movs],
     },
-    msg: 'Arqueo de ' + c.nombre + ': ' + (dif === 0 ? 'cuadra exacto' : (dif > 0 ? 'sobrante de ' : 'faltante de ') + cop(Math.abs(dif)) + ' (quedó como ajuste)'),
+    msg: 'Arqueo de ' + c.nombre + ': ' + (dif === 0 ? 'cuadra exacto' : (dif > 0 ? 'sobrante de ' : 'faltante de ') + cop(Math.abs(dif)) + ' · quedó registrado, el saldo no cambia'),
   }
 }
 
@@ -79,7 +75,7 @@ export function eliminarArqueo(d: AppData, id: string): Result {
   if (!d.cierres.some(x => x.id === id)) return { data: d, error: 'Arqueo no encontrado' }
   return {
     data: { ...d, cierres: d.cierres.filter(x => x.id !== id), movCaja: d.movCaja.filter(m => m.cierreId !== id) },
-    msg: 'Arqueo eliminado (y su ajuste, si tenía)',
+    msg: 'Arqueo eliminado',
   }
 }
 

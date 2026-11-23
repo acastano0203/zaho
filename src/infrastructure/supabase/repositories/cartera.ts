@@ -6,7 +6,7 @@ import type { SupabaseCatalog } from './catalog'
 const SELECT = `
   id, tipo, cliente_id, cliente_nombre, telefono, comercial_id, fecha_creacion, fecha_vencimiento, valor_total, concepto, nota, metodo_pago_id,
   ventas(codigo), salidas(codigo),
-  abonos(id, fecha, valor, etiqueta, metodo_pago_id, plan_id, created_at, abono_aplicaciones(cuota_id, valor)),
+  abonos(id, fecha, valor, etiqueta, ajuste, metodo_pago_id, plan_id, created_at, abono_aplicaciones(cuota_id, valor)),
   planes_pago(id, vigente, created_at, cuotas(id, numero, fecha_vencimiento, valor)),
   recargos_cartera(id, fecha, tipo, porcentaje, base, valor, nota, created_at, cuotas(numero)),
   gestiones_cobro(fecha, tipo, nota, fecha_promesa, created_at)`
@@ -33,6 +33,11 @@ export class SupabaseCartera implements CarteraRepository {
         if (!q) throw new Error('Cuota ' + a.n + ' no encontrada')
         return { cuota_id: q.id, valor: a.val }
       })
+    }
+    if (c.ajuste) {
+      return unwrap(await supabase().rpc('registrar_ajuste_cartera', {
+        p_cuenta: c.accountId, p_valor: c.amount, p_motivo: c.ajuste, p_fecha: c.date || null, p_nota: c.note || null, p_aplicaciones: aplicaciones,
+      })) as string
     }
     return unwrap(await supabase().rpc('registrar_abono', {
       p_cuenta: c.accountId, p_valor: c.amount, p_metodo: await this.catalog.idOf('metodos_pago', c.method),
@@ -75,23 +80,14 @@ export class SupabaseCartera implements CarteraRepository {
       .update({
         ...(p.client !== undefined && { cliente_nombre: p.client }), ...(p.phone !== undefined && { telefono: p.phone }),
         ...(p.nota !== undefined && { nota: p.nota }), ...(p.concepto !== undefined && { concepto: p.concepto }),
-        ...(p.total !== undefined && { valor_total: p.total }), ...(p.due !== undefined && { fecha_vencimiento: p.due }),
+        ...(p.due !== undefined && { fecha_vencimiento: p.due }),
       })
-      .eq('id', id).select('tipo, salida_id').single()) as { tipo: string; salida_id: string | null }
-    // Cambió el total con plan vigente: la última cuota absorbe la diferencia
-    if (p.cuota) unwrap(await supabase().from('cuotas').update({ valor: p.cuota.amount }).eq('id', p.cuota.id))
-    // El préstamo mantiene sincronizada su salida de dinero
-    if (row.tipo === 'prestamo' && row.salida_id && (p.total !== undefined || p.client !== undefined))
-      unwrap(await supabase().from('salidas').update({
-        ...(p.total !== undefined && { valor: p.total }),
-        ...(p.client !== undefined && { beneficiario: p.client, descripcion: 'Préstamo a ' + p.client }),
-      }).eq('id', row.salida_id))
+      .eq('id', id))
+    // El valor de la cuenta no se cambia a mano: se usa un descuento o una deuda incobrable (registrar_ajuste_cartera)
   }
 
-  async remove(id: string) {
-    const c = unwrap(await supabase().from('cuentas_cobrar').select('salida_id').eq('id', id).single()) as { salida_id: string | null }
-    // Si es un préstamo se borra su salida (y la cuenta cae en cascada)
-    if (c.salida_id) unwrap(await supabase().from('salidas').delete().eq('id', c.salida_id))
-    else unwrap(await supabase().from('cuentas_cobrar').delete().eq('id', id))
+  /** Las cuentas no se borran (descuadrarían la cartera): una venta se anula, una deuda se descuenta o se castiga */
+  async remove(_id: string) {
+    throw new Error('Las cuentas de cartera no se eliminan. Anula la venta o registra un descuento o deuda incobrable.')
   }
 }

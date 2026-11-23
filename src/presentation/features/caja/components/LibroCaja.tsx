@@ -18,7 +18,7 @@ type Fila = LineaCaja & { saldo: number }
 
 const COLOR: Record<OrigenLinea, string> = {
   inicial: C.ink, venta: C.ok, abono: C.ok, recuperado: C.ok, manual: C.ok,
-  gasto: C.bad, prestamo: C.warn, traslado: C.stone, ajuste: C.warn,
+  gasto: C.bad, prestamo: C.warn, traslado: C.stone, ajuste: C.warn, compra: C.bad, pago_proveedor: C.bad,
 }
 
 /** Movimientos que se crean y borran desde Caja (el resto se gestiona en su módulo) */

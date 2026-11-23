@@ -11,6 +11,8 @@ export const saleTotal = (s: Pick<Sale, 'items'>) => s.items.reduce((a, i) => a 
 export const saleBase = (s: Pick<Sale, 'items'>) => s.items.reduce((a, i) => a + i.qty * i.price, 0)
 export const saleCost = (s: Pick<Sale, 'items'>, products: Product[]) =>
   s.items.reduce((a, i) => {
+    // Venta guardada: el costo del momento de la venta. Borrador: el costo promedio actual
+    if (i.cost != null) return a + i.cost
     const p = products.find(x => x.id === i.pid)
     return a + i.qty * (p ? p.cost : 0)
   }, 0)

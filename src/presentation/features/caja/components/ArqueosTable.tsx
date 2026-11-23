@@ -35,7 +35,7 @@ export function ArqueosTable() {
     <DataTable exportar={{ title: 'Arqueos de caja' }} columns={columns} rows={rows} rowKey={x => x.id} minWidth={860} actionsWidth="48px"
       actions={x => can('caja.eliminar') ? (
         <RowActions name={'arqueo'} onDelete={() => ui.openModal({
-          type: 'confirm', title: 'Eliminar arqueo', message: 'Se borra el arqueo y, si hubo diferencia, también su ajuste en el libro de caja.',
+          type: 'confirm', title: 'Eliminar arqueo', message: 'Se borra el registro del arqueo. El saldo de la cuenta no cambia.',
           onConfirm: () => eliminarArqueo(x.id),
         })} />
       ) : null} />

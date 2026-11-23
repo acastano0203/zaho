@@ -26,22 +26,15 @@ export function useSalesList() {
 
 /** Datos de la venta para el caso de uso (RPC registrar_venta) */
 const toInput = (d: SaleDraft): RegisterSaleInput => ({
-  clientId: d.clientId, client: d.client, phone: d.phone, comercialId: d.com || null, items: d.items, pay: d.pay,
+  date: d.date, clientId: d.clientId, client: d.client, phone: d.phone, comercialId: d.com || null, items: d.items, pay: d.pay,
   due: d.due, initialPayment: num(d.abono), method: d.met, planMode: d.planMode, n: d.n, freq: d.freq, first: d.first,
 })
 
 export function useSaleActions() {
   const { commit } = useApp()
   return {
-    save: (draft: SaleDraft) => commit(d => saveSale(d, draft), async (r, before) => {
-      if (!draft.id) return must(await registerSale(r, toInput(draft)))
-      // Editar = anular la venta original (devuelve stock) y registrarla de nuevo con otro código
-      const cuenta = before.cartera.find(c => c.saleId === draft.id)
-      if (cuenta?.abonos.some(a => a.label !== 'Abono inicial'))
-        throw new Error('La venta ' + draft.id + ' ya tiene abonos en cartera. Para cambiarla, elimina primero esos abonos o registra una venta nueva.')
-      must(await cancelSale(r, draft.id))
-      if (draft.items.length) must(await registerSale(r, toInput(draft)))
-    }),
+    /** Las ventas guardadas no se editan (ya movieron inventario y dinero): se anulan y se registran de nuevo */
+    save: (draft: SaleDraft) => commit(d => saveSale(d, { ...draft, id: null }), async r => must(await registerSale(r, toInput(draft)))),
     remove: (id: string) => commit(d => deleteSale(d, id), async r => must(await cancelSale(r, id))),
     /** Crea (o reutiliza) el cliente y devuelve su id */
     quickClient: (name: string, phone: string) => {

@@ -9,10 +9,12 @@ import { fd, fl, wd } from '../../../../shared/lib/dates'
 import { cap, cop, phone } from '../../../../shared/lib/format'
 import { cuotaStatus, saleBase, saleCost, saleTotal } from '../../../../domain/rules/finance'
 import { comName, saleStatus } from '../../../lib/selectors'
+import { useSaleActions } from '../hooks/useSales'
 
 export function SaleDetailDrawer({ id }: { id: string }) {
   const { data, carRows } = useApp()
   const ui = useUI()
+  const { remove } = useSaleActions()
   const s = data.sales.find(x => x.id === id)
   if (!s) return null
   const r = carRows.find(x => x.c.saleId === s.id)
@@ -44,7 +46,7 @@ export function SaleDetailDrawer({ id }: { id: string }) {
             <div key={i.pid} className="grid min-h-[52px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-t border-line px-3 py-2 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
               <div className="min-w-0">
                 <div className="font-semibold text-ink">{p?.name || '—'}</div>
-                <div className="text-xs text-taupe">{p ? p.brand + ' · Talla ' + p.size + ' · ' + p.color + ' · ' + p.code : ''}</div>
+                <div className="text-xs text-taupe">{p ? p.code : ''}{i.cost != null ? ' · costo ' + cop(i.cost) : ''}</div>
               </div>
               <span className="hidden text-taupe tabular sm:block">{i.qty} × {cop(up)}</span>
               <span className="text-right font-semibold text-ink tabular">{cop(i.qty * up)}<span className="block text-xs font-normal text-taupe sm:hidden">{i.qty} × {cop(up)}</span></span>
@@ -94,7 +96,9 @@ export function SaleDetailDrawer({ id }: { id: string }) {
       {credit && !r && <span className="text-xs text-taupe">Esta venta a crédito no tiene cuenta en Cartera.</span>}
 
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => ui.openDrawer({ type: 'sale', editId: s.id })}>Editar venta</Button>
+        <Button variant="danger" onClick={() => ui.openModal({ type: 'confirm', title: 'Anular venta ' + s.id, cta: 'Anular venta',
+          message: 'Se devuelven las unidades al inventario' + (credit ? ' y se borra su cuenta en Cartera con sus abonos' : ' y sale el dinero que había entrado') + '. No se puede deshacer.',
+          onConfirm: () => { const ok = remove(s.id); if (ok) ui.closeDrawer(); return ok } })}>Anular venta</Button>
         {r && <Button variant="dark" onClick={() => ui.openDrawer({ type: 'cartera', cid: r.c.id, sec: 'plan' })}>Ver en Cartera</Button>}
         {s.clientId && <Button onClick={() => ui.openDrawer({ type: 'client', id: s.clientId! })}>Ver cliente</Button>}
       </div>

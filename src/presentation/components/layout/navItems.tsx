@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import type { AppData } from '../../../domain/entities'
-import { porPedirCount } from '../../../domain/rules/finance'
-import { IconBag, IconBox, IconChart, IconContacts, IconCash, IconFactory, IconShield, IconTeam, IconTruck, IconWallet } from '../ui/Icons'
+import { IconBag, IconBox, IconChart, IconContacts, IconCash, IconDoc, IconFactory, IconKey, IconReceipt, IconShield, IconTeam, IconWallet } from '../ui/Icons'
 
 export interface NavItem {
   to: string
@@ -16,16 +15,19 @@ export interface NavItem {
   badge?: (d: AppData) => number
 }
 
+/** Orden del flujo: compras → inventario → ventas → caja (gastos) → cartera → reportes → cierre */
 export const NAV: NavItem[] = [
   { to: '/ventas', label: 'Ventas', short: 'Ventas', icon: <IconBag />, perm: 'ventas.ver' },
-  { to: '/clientes', label: 'Clientes', short: 'Clientes', icon: <IconContacts />, perm: 'clientes.ver' },
+  { to: '/compras', label: 'Compras', short: 'Compras', icon: <IconReceipt />, perm: 'compras.ver' },
   { to: '/inventario', label: 'Inventario', short: 'Invent.', icon: <IconBox />, perm: 'inventario.ver' },
+  { to: '/caja', label: 'Caja y gastos', short: 'Caja', icon: <IconCash />, perm: 'caja.ver' },
   { to: '/cartera', label: 'Cartera', short: 'Cartera', icon: <IconWallet />, perm: 'cartera.ver' },
-  { to: '/pedidos', label: 'Pedidos', short: 'Pedidos', icon: <IconTruck />, perm: 'pedidos.ver', badge: porPedirCount },
-  { to: '/proveedores', label: 'Proveedores', short: 'Prov.', icon: <IconFactory />, perm: 'proveedores.ver' },
-  { to: '/caja', label: 'Caja', short: 'Caja', icon: <IconCash />, perm: 'caja.ver' },
-  { to: '/comerciales', label: 'Comerciales', short: 'Equipo', icon: <IconTeam />, perm: 'comerciales.ver' },
+  { to: '/clientes', label: 'Clientes', short: 'Clientes', icon: <IconContacts />, perm: 'clientes.ver', bottom: false },
+  { to: '/proveedores', label: 'Proveedores', short: 'Prov.', icon: <IconFactory />, perm: 'proveedores.ver', bottom: false },
   { to: '/reportes', label: 'Reportes', short: 'Report.', icon: <IconChart />, perm: 'reportes.ver' },
+  { to: '/cierre', label: 'Cierre del ejercicio', short: 'Cierre', icon: <IconDoc />, perm: 'reportes.ver', bottom: false },
+  { to: '/apertura', label: 'Saldos iniciales', short: 'Inicio', icon: <IconKey />, perm: 'configuracion.ver', bottom: false },
+  { to: '/comerciales', label: 'Comerciales', short: 'Equipo', icon: <IconTeam />, perm: 'comerciales.ver', bottom: false },
   { to: '/usuarios', label: 'Usuarios', short: 'Usuarios', icon: <IconShield />, perm: 'usuarios.ver', bottom: false },
 ]
 

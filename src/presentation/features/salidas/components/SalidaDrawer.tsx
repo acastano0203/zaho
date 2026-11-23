@@ -34,7 +34,7 @@ export function SalidaDrawer({ kind, origin }: { kind: SalidaKind; origin: 'sali
   const nav = useNavigate()
   const { save } = useSalidaActions()
   const [f, setF] = useState<Form>({
-    kind, date: today(), tipo: 'operativo', sub: '', desc: '', val: '', met: kind === 'prestamo' ? 'Nequi' : 'Efectivo', file: '', otro: '',
+    kind, date: today(), tipo: 'operativo', sub: '', desc: '', val: '', met: kind === 'prestamo' ? 'Nequi' : 'Caja', file: '', otro: '',
     to: '', toPhone: '', dev: plus(15), concepto: '', abono: '', com: '', mode: 'single', n: 2, freq: 'quincenal', first: plus(15), autoDesc: false, autoVal: false,
   })
   const set = (p: Partial<Form>) => setF(x => ({ ...x, ...p }))
@@ -65,7 +65,7 @@ export function SalidaDrawer({ kind, origin }: { kind: SalidaKind; origin: 'sali
       <div className="flex flex-col gap-1.5">
         <Label>¿Qué vas a registrar?</Label>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {origin !== 'cartera' && <KindButton on={f.kind === 'gasto'} onClick={() => set({ kind: 'gasto', met: 'Efectivo' })} icon={<IconReceipt />} title="Gasto o costo" sub="Arriendo, compras, envíos, comisiones. El dinero no vuelve." />}
+          {origin !== 'cartera' && <KindButton on={f.kind === 'gasto'} onClick={() => set({ kind: 'gasto', met: 'Caja' })} icon={<IconReceipt />} title="Gasto o costo" sub="Arriendo, compras, envíos, comisiones. El dinero no vuelve." />}
           <KindButton on={isLoan} onClick={() => set({ kind: 'prestamo', met: 'Nequi' })} icon={<IconLoan />} title="Préstamo" sub="Dinero que sale de caja y debe volver. Queda en Salidas y en Cartera." />
           {origin === 'cartera' && <KindButton on={isDeuda} onClick={() => set({ kind: 'deuda' })} icon={<IconDoc />} title="Cuenta por cobrar" sub="Alguien te debe sin venta registrada: saldo anterior, fiado. No sale dinero." />}
         </div>

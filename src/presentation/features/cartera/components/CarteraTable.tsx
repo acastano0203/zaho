@@ -4,7 +4,6 @@ import { Button } from '../../../components/ui/Button'
 import { Pill, Progress } from '../../../components/ui/Display'
 import { WaIcon } from '../../../components/ui/Icons'
 import { RowActions } from '../../../components/ui/RowActions'
-import { useCarteraActions } from '../hooks/useCartera'
 import { fd } from '../../../../shared/lib/dates'
 import { cop } from '../../../../shared/lib/format'
 import { carRef, daysLabel, lastFollowUp, stInfo } from '../../../../domain/rules/finance'
@@ -17,7 +16,6 @@ export const admiteRecargo = (r: CarRow) => r.st === 'ven' && r.saldo > 0
 
 export function CarteraTable({ rows, selected, onSelect }: { rows: CarRow[]; selected?: ReadonlySet<string>; onSelect?: (next: Set<string>) => void }) {
   const ui = useUI()
-  const { remove } = useCarteraActions()
   const open = (r: CarRow, sec: 'detalle' | 'seg' | 'abono') => ui.openDrawer({ type: 'cartera', cid: r.c.id, sec })
   const columns: Column<CarRow>[] = [
     { key: 'client', header: 'Cliente', width: 'minmax(150px,1.2fr)', primary: true,
@@ -38,10 +36,7 @@ export function CarteraTable({ rows, selected, onSelect }: { rows: CarRow[]; sel
       selection={selected && onSelect ? { selected, onChange: onSelect, canSelect: admiteRecargo, label: r => r.c.client } : undefined}
       actions={r => (
         <RowActions name={'cuenta de ' + r.c.client}
-          onEdit={() => ui.openModal({ type: 'carteraEdit', cid: r.c.id })}
-          onDelete={() => ui.openModal({ type: 'confirm', title: 'Eliminar cuenta de ' + r.c.client,
-            message: 'Se borra la cuenta con sus ' + r.c.abonos.length + ' abonos y su seguimiento.' + (r.c.kind === 'prestamo' ? ' También se elimina la salida de dinero del préstamo.' : r.c.kind === 'venta' ? ' La venta ' + r.c.saleId + ' se conserva.' : ''),
-            onConfirm: () => remove(r.c.id) })}>
+          onEdit={() => ui.openModal({ type: 'carteraEdit', cid: r.c.id })}>
           <Button size="sm" onClick={() => open(r, 'seg')}>Seguimiento</Button>
           {r.saldo > 0 && <Button size="sm" onClick={() => open(r, 'abono')}>Abonar</Button>}
           <Button size="sm" onClick={() => ui.openModal({ type: 'wa', cid: r.c.id })}><WaIcon />{waLabel(r)}</Button>

@@ -64,7 +64,7 @@ export function ArqueoModal({ cuentaId }: { cuentaId?: string }) {
             value={tieneDato ? cop(Math.abs(dif)) : '—'} />
         </div>
         {tieneDato && dif !== 0 && (
-          <p className="text-xs text-char">Al guardar, la diferencia queda registrada como <b>ajuste de arqueo</b> y el saldo de la cuenta pasa a ser {cop(real)}.</p>
+          <p className="text-xs text-char">Al guardar, la diferencia queda <b>registrada</b> en el arqueo, pero el saldo de la cuenta no cambia. Si el faltante es real (un gasto que no se anotó, un vuelto mal dado), regístralo como gasto con el concepto que corresponda.</p>
         )}
       </Box>
 

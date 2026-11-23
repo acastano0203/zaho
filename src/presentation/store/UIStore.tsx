@@ -25,6 +25,7 @@ export type ModalState =
   | { type: 'receive'; id: string }
   | { type: 'salidaEdit'; id: string }
   | { type: 'carteraEdit'; cid: string }
+  | { type: 'carteraAjuste'; cid: string }
   | { type: 'adjust'; pid?: string }
   | { type: 'transfer'; pid?: string }
   | { type: 'clientForm'; id?: string }

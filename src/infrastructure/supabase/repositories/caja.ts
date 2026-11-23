@@ -1,4 +1,4 @@
-import type { CierreCaja, CuentaDinero, MovCaja, TipoCuenta } from '../../../domain/entities'
+import type { CierreCaja, CuentaDinero, MovCaja, MovDinero, TipoCuenta } from '../../../domain/entities'
 import type { CajaRepository } from '../../../application/ports/repositories'
 import { supabase, unwrap } from '../client'
 
@@ -7,17 +7,24 @@ const TIPO: Record<string, TipoCuenta> = { efectivo: 'efectivo', billetera: 'bil
 
 interface CuentaRow { id: string; nombre: string; tipo: string; saldo_inicial: number | string; fecha_inicial: string; metodos_pago: { nombre: string }[] }
 interface MovRow { id: string; fecha: string; cuenta_id: string; tipo: 'ingreso' | 'egreso'; origen: MovCaja['origen']; categoria: string; concepto: string; valor: number | string; traslado_id: string | null; cierre_id: string | null }
+interface LibroRow { id: number; fecha: string; cuenta_id: string; tipo: 'ingreso' | 'egreso'; origen: string; concepto: string; valor: number | string; ref_id: string | null; referencia: string | null }
 interface CierreRow { id: string; fecha: string; cuenta_id: string; saldo_sistema: number | string; saldo_contado: number | string; nota: string | null; conteo: Record<string, number> | null }
 
 /** Caja: cuentas de dinero, movimientos propios (otros ingresos, traslados, ajustes) y arqueos */
 export class SupabaseCaja implements CajaRepository {
   async snapshot() {
     const db = supabase()
-    const [cuentas, movs, cierres] = await Promise.all([
+    const [cuentas, movs, cierres, libro, apertura] = await Promise.all([
       db.from('cuentas_dinero').select('id, nombre, tipo, saldo_inicial, fecha_inicial, metodos_pago(nombre)').eq('activa', true).order('orden').then(r => unwrap(r) as CuentaRow[]),
       db.from('movimientos_caja').select('id, fecha, cuenta_id, tipo, origen, categoria, concepto, valor, traslado_id, cierre_id').order('created_at').then(r => unwrap(r) as MovRow[]),
       db.from('cierres_caja').select('id, fecha, cuenta_id, saldo_sistema, saldo_contado, nota, conteo').order('created_at').then(r => unwrap(r) as CierreRow[]),
+      // Sin permiso de Caja la vista devuelve 0 filas (RLS): el libro queda vacío
+      db.from('v_libro_caja').select('id, fecha, cuenta_id, tipo, origen, concepto, valor, ref_id, referencia')
+        .order('fecha').order('origen', { ascending: true }).order('id').then(r => unwrap(r) as LibroRow[]),
+      db.from('apertura').select('fecha, patrimonio').maybeSingle().then(r => unwrap(r) as { fecha: string; patrimonio: number | string } | null),
     ])
+    // Dentro de un mismo día, el saldo inicial va primero
+    libro.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : Number(b.origen === 'inicial') - Number(a.origen === 'inicial') || a.id - b.id))
     return {
       cuentas: cuentas.map((c): CuentaDinero => ({
         id: c.id, nombre: c.nombre, tipo: TIPO[c.tipo] ?? 'efectivo', saldoInicial: n(c.saldo_inicial), fechaInicial: c.fecha_inicial,
@@ -27,6 +34,11 @@ export class SupabaseCaja implements CajaRepository {
         id: m.id, date: m.fecha, cuentaId: m.cuenta_id, tipo: m.tipo, origen: m.origen, categoria: m.categoria, concepto: m.concepto, val: n(m.valor),
         trasladoId: m.traslado_id ?? undefined, cierreId: m.cierre_id ?? undefined,
       })),
+      libro: libro.map((m): MovDinero => ({
+        id: String(m.id), date: m.fecha, cuentaId: m.cuenta_id, tipo: m.tipo, origen: m.origen, concepto: m.concepto, val: n(m.valor),
+        refId: m.ref_id ?? undefined, referencia: m.referencia ?? undefined,
+      })),
+      apertura: apertura ? { fecha: apertura.fecha, patrimonio: n(apertura.patrimonio) } : null,
       cierres: cierres.map((x): CierreCaja => ({
         id: x.id, date: x.fecha, cuentaId: x.cuenta_id, saldoSistema: n(x.saldo_sistema), saldoContado: n(x.saldo_contado), nota: x.nota ?? '',
         conteo: x.conteo ?? undefined,

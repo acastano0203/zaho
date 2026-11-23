@@ -19,14 +19,15 @@ const n = (v: unknown) => Number(v ?? 0)
 const day = (ts: string) => ts.slice(0, 10)
 
 /* ---------- filas ---------- */
+/** v_inventario: una fila por producto (sin marca, color ni bodega) */
 export interface InventarioRow {
-  producto_id: string; bodega_id: string; codigo: string; marca: string; nombre: string; categoria: string
-  talla: string; color: string; bodega: string; stock: number; stock_minimo: number; costo: number | string; precio: number | string
+  producto_id: string; bodega_id: string; codigo: string; nombre: string; stock: number; stock_minimo: number
+  costo: number | string; precio_contado: number | string; precio_credito: number | string; valor_total: number | string
 }
 export interface VentaRow {
   id: string; codigo: string; fecha: string; cliente_id: string | null; cliente_nombre: string; telefono: string | null
   comercial_id: string | null; forma_pago: 'contado' | 'credito'; metodo_pago_id: string | null
-  venta_items: { producto_id: string; bodega_id: string; cantidad: number; precio_base: number | string }[]
+  venta_items: { producto_id: string; bodega_id: string; cantidad: number; precio_unitario: number | string; costo_unitario: number | string; costo_total: number | string | null }[]
 }
 export interface CuotaRow { id: string; numero: number; fecha_vencimiento: string; valor: number | string }
 export interface CuentaRow {
@@ -35,7 +36,7 @@ export interface CuentaRow {
   concepto: string | null; nota: string | null; metodo_pago_id: string | null
   ventas: { codigo: string } | null
   salidas: { codigo: string } | null
-  abonos: { id: string; fecha: string; valor: number | string; etiqueta: string; metodo_pago_id: string | null; plan_id: string | null; created_at: string; abono_aplicaciones: { cuota_id: string; valor: number | string }[] }[]
+  abonos: { id: string; fecha: string; valor: number | string; etiqueta: string; ajuste?: 'descuento' | 'incobrable' | null; metodo_pago_id: string | null; plan_id: string | null; created_at: string; abono_aplicaciones: { cuota_id: string; valor: number | string }[] }[]
   planes_pago: { id: string; vigente: boolean; created_at: string; cuotas: CuotaRow[] }[]
   recargos_cartera?: { id: string; fecha: string; tipo: 'porcentaje' | 'valor'; porcentaje: number | string | null; base: number | string; valor: number | string; nota: string | null; created_at: string; cuotas: { numero: number } | null }[]
   gestiones_cobro: { fecha: string; tipo: string; nota: string; fecha_promesa: string | null; created_at: string }[]
@@ -43,6 +44,7 @@ export interface CuentaRow {
 export interface SalidaRow {
   codigo: string; fecha: string; tipo: SalidaTipo; tipo_otro: string | null; descripcion: string; valor: number | string
   metodo_pago_id: string | null; beneficiario: string | null; comprobante_path: string | null
+  conceptos_gasto?: { nombre: string } | null
 }
 export interface PedidoRow {
   codigo: string; fecha: string; proveedor_id: string; bodega_destino_id: string; estado: 'enviado' | 'confirmado' | 'recibido'
@@ -52,14 +54,17 @@ export interface PedidoRow {
 /* ---------- a dominio ---------- */
 export const toProduct = (r: InventarioRow): Product => ({
   id: productKey(r.producto_id, r.bodega_id), skuId: r.producto_id, whId: r.bodega_id,
-  code: r.codigo, brand: r.marca, name: r.nombre, cat: r.categoria, size: r.talla, color: r.color, wh: r.bodega,
-  stock: r.stock, min: r.stock_minimo, cost: n(r.costo), price: n(r.precio),
+  code: r.codigo, brand: '', name: r.nombre, cat: '', size: '', color: '', wh: '',
+  stock: r.stock, min: r.stock_minimo, cost: n(r.costo), price: n(r.precio_contado), priceCredit: n(r.precio_credito), value: n(r.valor_total),
 })
 
 export const toSale = (r: VentaRow): Sale => ({
   id: r.codigo, date: r.fecha, client: r.cliente_nombre, clientId: r.cliente_id, phone: r.telefono ?? '',
   com: r.comercial_id ?? '', pay: r.forma_pago,
-  items: r.venta_items.map(i => ({ pid: productKey(i.producto_id, i.bodega_id), qty: i.cantidad, price: n(i.precio_base) })),
+  items: r.venta_items.map(i => ({
+    pid: productKey(i.producto_id, i.bodega_id), qty: i.cantidad, price: n(i.precio_unitario),
+    cost: i.costo_total == null ? i.cantidad * n(i.costo_unitario) : n(i.costo_total),
+  })),
 })
 
 export function toCartera(r: CuentaRow, methodName: (id: string | null) => string | undefined): CarteraEntry {
@@ -70,7 +75,7 @@ export function toCartera(r: CuentaRow, methodName: (id: string | null) => strin
   const nByCuota = new Map((cuotas ?? []).map(q => [q.id!, q.n]))
   const abonosRows = r.abonos.slice().sort((a, b) => (a.created_at < b.created_at ? -1 : 1))
   const abonos: Abono[] = abonosRows.map(a => ({
-    id: a.id, date: a.fecha, val: n(a.valor), label: a.etiqueta, met: methodName(a.metodo_pago_id),
+    id: a.id, date: a.fecha, val: n(a.valor), label: a.etiqueta, met: a.ajuste ? undefined : methodName(a.metodo_pago_id), ajuste: a.ajuste ?? undefined,
     alloc: a.abono_aplicaciones.filter(x => nByCuota.has(x.cuota_id)).map(x => ({ n: nByCuota.get(x.cuota_id)!, val: n(x.valor) })),
   }))
   // Los abonos anteriores al plan vigente no se reparten entre sus cuotas
@@ -101,6 +106,7 @@ export function toCartera(r: CuentaRow, methodName: (id: string | null) => strin
 export const toSalida = (r: SalidaRow, methodName: (id: string | null) => string | undefined): Salida => ({
   id: r.codigo, date: r.fecha, tipo: r.tipo, otro: r.tipo_otro ?? '', desc: r.descripcion, val: n(r.valor),
   met: methodName(r.metodo_pago_id) ?? '', file: r.comprobante_path ?? '', to: r.beneficiario ?? '',
+  concepto: r.conceptos_gasto?.nombre,
 })
 
 const STATUS: Record<PedidoRow['estado'], OrderStatus> = { enviado: 'Enviado', confirmado: 'Confirmado', recibido: 'Recibido' }

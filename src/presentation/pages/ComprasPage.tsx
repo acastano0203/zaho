@@ -1,0 +1,113 @@
+import { useState } from 'react'
+import { useApp } from '../store/AppStore'
+import { useSession } from '../store/SessionStore'
+import { PageHeader } from '../components/ui/PageHeader'
+import { Button } from '../components/ui/Button'
+import { Card, Empty, Pill, Row, Stat } from '../components/ui/Display'
+import { Drawer } from '../components/ui/Drawer'
+import { Segmented } from '../components/ui/Segmented'
+import { DataTable, type Column } from '../components/ui/DataTable'
+import { IconPlus } from '../components/ui/Icons'
+import { C } from '../../shared/lib/constants'
+import { fd, fl } from '../../shared/lib/dates'
+import { cop } from '../../shared/lib/format'
+import type { Compra, CuentaPagar } from '../../domain/entities/contable'
+import { useRemote } from '../features/contable/hooks/useRemote'
+import { CompraDrawer } from '../features/compras/components/CompraDrawer'
+import { PagoProveedorModal } from '../features/compras/components/PagoProveedorModal'
+
+const ESTADO: Record<CuentaPagar['estado'], [string, string]> = { pendiente: ['Pendiente', C.warn], vencida: ['Vencida', C.bad], pagada: ['Pagada', C.ok] }
+
+/** Compras (facturas de proveedores), cuentas por pagar y pagos a proveedores */
+export default function ComprasPage() {
+  const { data } = useApp()
+  const { can } = useSession()
+  const [view, setView] = useState<'facturas' | 'pagar'>('facturas')
+  const [nueva, setNueva] = useState(false)
+  const [detalle, setDetalle] = useState<Compra | null>(null)
+  const [pagar, setPagar] = useState<CuentaPagar | null>(null)
+  const compras = useRemote(r => r.contable.compras())
+  const cuentas = useRemote(r => r.contable.cuentasPagar())
+  const lista = compras.value ?? []
+  const deudas = cuentas.value ?? []
+  const pendientes = deudas.filter(d => d.saldo > 0)
+  const sinApertura = data.apertura === null
+
+  const cCols: Column<Compra>[] = [
+    { key: 'date', header: 'Fecha', width: '72px', render: c => <span className="text-taupe">{fd(c.date)}</span>, exportValue: c => c.date },
+    { key: 'cod', header: 'Compra', width: '80px', render: c => c.codigo },
+    { key: 'sup', header: 'Proveedor', width: 'minmax(150px,1.3fr)', primary: true,
+      render: c => <button type="button" onClick={() => setDetalle(c)} className="max-w-full truncate text-left font-semibold text-ink underline decoration-sand-dark underline-offset-[3px]">{c.supplier}</button>,
+      exportValue: c => c.supplier },
+    { key: 'inv', header: 'Factura', width: '110px', render: c => c.invoice },
+    { key: 'prods', header: 'Productos', width: 'minmax(180px,2fr)', render: c => <span className="text-taupe">{c.lines.map(l => l.producto + ' ×' + l.qty).join(', ')}</span> },
+    { key: 'total', header: 'Total', width: '120px', align: 'right', render: c => <span className="font-semibold">{cop(c.total)}</span>, exportValue: c => c.total },
+    { key: 'pay', header: 'Pago', width: '150px', badge: true,
+      render: c => <Pill color={c.pay === 'contado' ? C.ok : C.warn}>{c.pay === 'contado' ? 'Contado · ' + (c.cuenta ?? '') : 'Crédito'}</Pill> },
+  ]
+  const pCols: Column<CuentaPagar>[] = [
+    { key: 'sup', header: 'Proveedor', width: 'minmax(150px,1.3fr)', primary: true, render: d => <span className="font-semibold">{d.supplier}</span>, exportValue: d => d.supplier },
+    { key: 'ref', header: 'Origen', width: 'minmax(140px,1fr)', render: d => <span className="text-taupe">{d.inicial ? 'Saldo inicial' : (d.compra ?? '') + ' · factura ' + (d.invoice ?? '')}</span> },
+    { key: 'date', header: 'Fecha', width: '72px', hideMobile: true, render: d => <span className="text-taupe">{fd(d.date)}</span>, exportValue: d => d.date },
+    { key: 'due', header: 'Vence', width: '72px', render: d => <span className="text-taupe">{d.due ? fd(d.due) : '—'}</span>, exportValue: d => d.due ?? '' },
+    { key: 'total', header: 'Valor', width: '110px', align: 'right', render: d => cop(d.total), exportValue: d => d.total },
+    { key: 'paid', header: 'Pagado', width: '110px', align: 'right', render: d => cop(d.paid), exportValue: d => d.paid },
+    { key: 'saldo', header: 'Saldo', width: '110px', align: 'right', render: d => <span className="font-semibold">{cop(d.saldo)}</span>, exportValue: d => d.saldo },
+    { key: 'st', header: 'Estado', width: '100px', badge: true, render: d => <Pill color={ESTADO[d.estado][1]}>{ESTADO[d.estado][0]}</Pill> },
+  ]
+
+  return (
+    <>
+      <PageHeader title="Compras"
+        sub={lista.length + ' facturas · por pagar ' + cop(pendientes.reduce((a, d) => a + d.saldo, 0)) + ' a ' + new Set(pendientes.map(d => d.supplierId)).size + ' proveedores'}
+        actions={
+          <>
+            <Segmented full label="Vista" value={view} onChange={setView} options={[{ value: 'facturas', label: 'Facturas' }, { value: 'pagar', label: 'Cuentas por pagar' }]} />
+            {can('compras.crear') && <Button variant="dark" disabled={sinApertura} title={sinApertura ? 'Primero carga los saldos iniciales' : undefined} onClick={() => setNueva(true)}><IconPlus size={16} />Nueva compra</Button>}
+          </>
+        } />
+      {sinApertura && <Empty className="mb-4">Primero carga los <b>saldos iniciales</b> (menú Saldos iniciales). Después podrás registrar compras.</Empty>}
+      {(compras.error || cuentas.error) && <Empty className="mb-4">{compras.error || cuentas.error}</Empty>}
+
+      {view === 'facturas' && (lista.length
+        ? <DataTable exportar={{ title: 'Compras' }} columns={cCols} rows={lista} rowKey={c => c.id} minWidth={1000} actionsWidth="70px" onRowOpen={setDetalle}
+            actions={c => <Button size="sm" onClick={() => setDetalle(c)}>Ver</Button>} />
+        : !compras.loading && <Empty>Todavía no hay compras. Usa “+ Nueva compra” para registrar la primera factura.</Empty>)}
+
+      {view === 'pagar' && (
+        <>
+          <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <Stat label="Saldo por pagar" value={cop(pendientes.reduce((a, d) => a + d.saldo, 0))} />
+            <Stat label="Cuentas pendientes" value={pendientes.length} />
+            <Stat label="Vencidas" value={deudas.filter(d => d.estado === 'vencida').length} />
+          </div>
+          {deudas.length
+            ? <DataTable exportar={{ title: 'Cuentas por pagar' }} columns={pCols} rows={deudas} rowKey={d => d.id} minWidth={1000} actionsWidth="90px"
+                actions={d => d.saldo > 0 && can('compras.crear') ? <Button size="sm" variant="dark" onClick={() => setPagar(d)}>Pagar</Button> : null} />
+            : !cuentas.loading && <Empty>No hay cuentas por pagar. Se crean con las compras a crédito y con los saldos iniciales.</Empty>}
+        </>
+      )}
+
+      {nueva && <CompraDrawer onClose={() => setNueva(false)} />}
+      {pagar && <PagoProveedorModal cuenta={pagar} onClose={() => setPagar(null)} />}
+      {detalle && (
+        <Drawer wide kicker={fl(detalle.date) + ' · ' + detalle.codigo} title={detalle.supplier + ' · factura ' + detalle.invoice} onClose={() => setDetalle(null)}>
+          <div className="flex flex-wrap gap-2">
+            <Pill big color={detalle.pay === 'contado' ? C.ok : C.warn}>{detalle.pay === 'contado' ? 'Contado · pagado con ' + detalle.cuenta : 'Crédito · cuenta por pagar'}</Pill>
+          </div>
+          <div className="rounded-md border border-linen bg-white">
+            {detalle.lines.map((l, i) => (
+              <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 border-t border-line px-3 py-2.5 first:border-t-0">
+                <span className="font-semibold text-ink">{l.producto}</span>
+                <span className="text-right font-semibold tabular">{cop(l.subtotal)}</span>
+                <span className="text-xs text-taupe tabular">{l.qty} × {cop(l.cost)} · contado {cop(l.price)} · crédito {cop(l.priceCredit)}</span>
+              </div>
+            ))}
+          </div>
+          <Card className="px-4 py-1"><Row strong label="Total de la factura" value={cop(detalle.total)} /></Card>
+          {detalle.note && <span className="text-[13px] text-taupe">{detalle.note}</span>}
+        </Drawer>
+      )}
+    </>
+  )
+}

@@ -5,6 +5,7 @@ import { attempt, fail, type UseCaseResult } from './result'
 import { cop } from '../../shared/lib/format'
 
 export interface RegisterSaleInput {
+  date?: string
   clientId: string | null
   client: string
   phone: string
@@ -24,6 +25,8 @@ export interface RegisterSaleInput {
 export async function registerSale(r: Repositories, input: RegisterSaleInput): Promise<UseCaseResult<string>> {
   if (!input.items.length) return fail('Agrega al menos un producto')
   if (input.pay === 'credito' && !input.clientId) return fail('Elige o crea el cliente para vender a crédito')
+  if (input.items.some(i => i.qty <= 0)) return fail('La cantidad de cada producto debe ser mayor a cero')
+  if (input.items.some(i => !(i.price >= 0))) return fail('Revisa el valor unitario de cada producto')
 
   const total = saleTotal({ items: input.items })
   let plan = null
@@ -34,6 +37,7 @@ export async function registerSale(r: Repositories, input: RegisterSaleInput): P
 
   return attempt(
     () => r.sales.register({
+      date: input.date,
       clientId: input.clientId,
       client: input.client.trim() || 'Cliente mostrador',
       phone: input.phone,

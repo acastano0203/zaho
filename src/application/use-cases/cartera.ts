@@ -29,6 +29,24 @@ export async function registerPayment(
   )
 }
 
+/**
+ * Descuento al cliente o deuda incobrable: baja el saldo (repartido entre cuotas como un abono),
+ * no entra dinero y queda como gasto en el estado de resultados. Así la cartera siempre cuadra.
+ */
+export async function registerAdjustment(
+  r: Repositories, row: CarRow, amount: number, motivo: 'descuento' | 'incobrable', date: string, note: string,
+): Promise<UseCaseResult<string>> {
+  if (!amount) return fail('Escribe el valor')
+  if (row.saldo <= 0) return fail('La cuenta ya está saldada')
+  if (amount > row.saldo) return fail('El valor supera el saldo de la cuenta (' + cop(row.saldo) + ')')
+  const a = allocate(row, amount, 'auto', [])
+  const allocations = row.hasPlan ? Object.entries(a.map).map(([n, val]) => ({ n: Number(n), val })).sort((x, y) => x.n - y.n) : []
+  return attempt(
+    () => r.cartera.registerPayment({ accountId: row.c.id, amount, method: '', allocations, ajuste: motivo, date, note }),
+    (motivo === 'descuento' ? 'Descuento de ' : 'Deuda incobrable por ') + cop(amount) + ' · quedó como gasto',
+  )
+}
+
 const FREQ_PL: Record<Freq, string> = { semanal: 'semanales', quincenal: 'quincenales', mensual: 'mensuales' }
 
 export async function applyPaymentPlan(r: Repositories, row: CarRow, n: number, freq: Freq, first: string): Promise<UseCaseResult<void>> {

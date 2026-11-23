@@ -17,7 +17,8 @@ export const DEFAULT_CATS = ['Jeans', 'Blusas', 'Camisetas', 'Vestidos', 'Zapato
 export const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '6', '8', '10', '12', '14', '16']
 export const SHOE_SIZES = ['34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '45']
 export const WAREHOUSES = ['Bodega Principal', 'Local ZAHO']
-export const METODOS = ['Efectivo', 'Nequi', 'Bancolombia', 'Transferencia', 'Tarjeta']
+/** Medios de pago = cuentas de dinero (cada uno mueve su propia cuenta) */
+export const METODOS = ['Caja', 'Nequi', 'Bancolombia']
 /** Ciudades principales de Colombia (formulario de clientes) */
 export const CIUDADES = [
   'Bogotá', 'Medellín', 'Cali', 'Barranquilla', 'Cartagena', 'Bucaramanga', 'Cúcuta', 'Pereira', 'Manizales', 'Ibagué',

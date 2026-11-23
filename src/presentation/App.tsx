@@ -15,7 +15,9 @@ import ClientesPage from './pages/ClientesPage'
 import InventarioPage from './pages/InventarioPage'
 import CarteraPage from './pages/CarteraPage'
 import ProveedoresPage from './pages/ProveedoresPage'
-import PedidosPage from './pages/PedidosPage'
+import ComprasPage from './pages/ComprasPage'
+import AperturaPage from './pages/AperturaPage'
+import CierrePage from './pages/CierrePage'
 import CajaPage from './pages/CajaPage'
 import ComercialesPage from './pages/ComercialesPage'
 import ReportesPage from './pages/ReportesPage'
@@ -41,6 +43,9 @@ function Guard({ perm, children }: { perm: string; children: ReactNode }) {
 /** Inicio: primer módulo que el usuario puede ver */
 function Home() {
   const { can } = useSession()
+  const { data } = useApp()
+  // Sin saldos iniciales, quien puede cargarlos empieza por ahí
+  if (data.apertura === null && can('configuracion.editar')) return <Navigate to="/apertura" replace />
   const first = navFor(can)[0]
   if (first) return <Navigate to={first.to} replace />
   return <Empty className="mt-6">Tu rol no tiene acceso a ningún módulo todavía. Pídele al administrador que te asigne permisos.</Empty>
@@ -79,7 +84,10 @@ function LoggedIn() {
           <Route path="clientes" element={page('clientes.ver', <ClientesPage />)} />
           <Route path="inventario" element={page('inventario.ver', <InventarioPage />)} />
           <Route path="cartera" element={page('cartera.ver', <CarteraPage />)} />
-          <Route path="pedidos" element={page('pedidos.ver', <PedidosPage />)} />
+          <Route path="compras" element={page('compras.ver', <ComprasPage />)} />
+          <Route path="apertura" element={page('configuracion.ver', <AperturaPage />)} />
+          <Route path="cierre" element={page('reportes.ver', <CierrePage />)} />
+          <Route path="pedidos" element={<Navigate to="/compras" replace />} />
           <Route path="proveedores" element={page('proveedores.ver', <ProveedoresPage />)} />
           <Route path="caja" element={page('caja.ver', <CajaPage />)} />
           <Route path="salidas" element={<Navigate to="/caja" replace />} />

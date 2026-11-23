@@ -18,15 +18,15 @@ const TODAS: Accion[] = ['ver', 'crear', 'editar', 'eliminar']
 export const MODULOS: ModuloDef[] = [
   { key: 'ventas', label: 'Ventas', acciones: TODAS, ayuda: { eliminar: 'Anular ventas' } },
   { key: 'clientes', label: 'Clientes', acciones: TODAS },
-  { key: 'inventario', label: 'Inventario', acciones: TODAS, ayuda: { editar: 'Incluye ajustes y traslados' } },
+  { key: 'inventario', label: 'Inventario', acciones: ['ver'], ayuda: { ver: 'Solo lectura: se mueve con compras y ventas' } },
   { key: 'cartera', label: 'Cartera', acciones: TODAS, ayuda: { crear: 'Registrar abonos y cuentas', editar: 'Planes de pago' } },
-  { key: 'pedidos', label: 'Pedidos', acciones: TODAS, ayuda: { crear: 'Hacer pedidos a proveedores', editar: 'Modificar, confirmar y recibir pedidos', eliminar: 'Cancelar pedidos' } },
+  { key: 'compras', label: 'Compras y cuentas por pagar', acciones: ['ver', 'crear'], ayuda: { crear: 'Registrar facturas de compra y pagos a proveedores' } },
   { key: 'proveedores', label: 'Proveedores y marcas', acciones: TODAS },
-  { key: 'caja', label: 'Caja', acciones: TODAS, ayuda: { crear: 'Gastos, préstamos, ingresos y traslados', editar: 'Arqueos y cuentas' } },
+  { key: 'caja', label: 'Caja', acciones: TODAS, ayuda: { crear: 'Gastos y traslados', editar: 'Arqueos y conceptos de gasto', eliminar: 'Borrar gastos' } },
   { key: 'comerciales', label: 'Comerciales', acciones: TODAS },
   { key: 'reportes', label: 'Reportes', acciones: ['ver'] },
   { key: 'usuarios', label: 'Usuarios y roles', acciones: TODAS, ayuda: { eliminar: 'Activar / desactivar usuarios' } },
-  { key: 'configuracion', label: 'Configuración', acciones: ['ver', 'editar'] },
+  { key: 'configuracion', label: 'Configuración', acciones: ['ver', 'editar'], ayuda: { editar: 'Cargar los saldos iniciales' } },
 ]
 
 export const clavePermiso = (modulo: string, accion: Accion): PermisoClave => modulo + '.' + accion

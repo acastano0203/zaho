@@ -9,14 +9,18 @@
  *                         infrastructure → application (implementa puertos) → domain
  */
 import type {
-  AppData, Brand, Category, CierreCaja, Cliente, Comercial, Cuota, CuentaDinero, Freq, MovCaja, OrderLine, PayMode, Product, SaleItem, Salida, SalidaTipo, Supplier, TemplateKey,
+  Apertura, AppData, Brand, Category, CierreCaja, Cliente, Comercial, Cuota, CuentaDinero, Freq, MovCaja, MovDinero, OrderLine, PayMode, Product, SaleItem, Salida, SalidaTipo, Supplier, TemplateKey,
 } from '../../domain/entities'
+
+import type { ContableRepository } from './contable'
 
 /* ------------------------------ Comandos ------------------------------ */
 
 export interface PlanInput { freq: Freq; cuotas: Cuota[] }
 
 export interface RegisterSaleCommand {
+  /** Fecha de la venta (por defecto hoy) */
+  date?: string
   clientId: string | null
   client: string
   phone: string
@@ -37,6 +41,10 @@ export interface RegisterPaymentCommand {
   /** Reparto entre cuotas ya calculado por el dominio (n = número de cuota) */
   allocations: { n: number; val: number }[]
   label?: string
+  /** Descuento o deuda incobrable: baja la deuda sin entrar dinero (gasto en resultados) */
+  ajuste?: 'descuento' | 'incobrable'
+  date?: string
+  note?: string
 }
 
 export interface RegisterLoanCommand {
@@ -165,7 +173,7 @@ export interface SettingsRepository {
   creditSurchargePct(): Promise<number>
 }
 
-export interface CajaSnapshot { cuentas: CuentaDinero[]; movCaja: MovCaja[]; cierres: CierreCaja[] }
+export interface CajaSnapshot { cuentas: CuentaDinero[]; movCaja: MovCaja[]; cierres: CierreCaja[]; libro?: MovDinero[]; apertura?: Apertura | null }
 
 export interface CajaRepository {
   snapshot(): Promise<CajaSnapshot>
@@ -183,6 +191,8 @@ export interface CajaRepository {
 /** Todos los repositorios juntos: es lo que inyecta el contenedor */
 export interface Repositories {
   caja: CajaRepository
+  /** Saldos iniciales, compras, cuentas por pagar, gastos, kardex y reportes */
+  contable: ContableRepository
   catalog: CatalogRepository
   products: ProductRepository
   sales: SaleRepository

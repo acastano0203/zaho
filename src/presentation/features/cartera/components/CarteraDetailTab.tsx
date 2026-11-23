@@ -106,7 +106,7 @@ export function CarteraDetailTab({ r, goPlan, goAbono }: { r: CarRow; goPlan: ()
           <div key={a.id ?? ix} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-line px-3 py-1.5">
             <div className="min-w-0">
               <div className="text-ink">{fd(a.date)} · {a.label}</div>
-              <div className="truncate text-xs text-taupe">{(a.met || 'Sin medio de pago') + (a.alloc?.length ? ' · ' + a.alloc.map(x => 'cuota ' + x.n).join(', ') : '')}</div>
+              <div className="truncate text-xs text-taupe">{(a.ajuste ? 'No entra dinero · gasto' : a.met || 'Sin medio de pago') + (a.alloc?.length ? ' · ' + a.alloc.map(x => 'cuota ' + x.n).join(', ') : '')}</div>
             </div>
             <span className="font-semibold text-ink tabular">{cop(a.val)}</span>
           </div>
@@ -133,11 +133,12 @@ export function CarteraDetailTab({ r, goPlan, goAbono }: { r: CarRow; goPlan: ()
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        {r.sale && <Button onClick={() => ui.openDrawer({ type: 'sale', editId: r.sale!.id })}>Editar venta</Button>}
+        {r.sale && <Button onClick={() => ui.openDrawer({ type: 'saleDetail', id: r.sale!.id })}>Ver venta</Button>}
         <Button onClick={goPlan}>Ver plan de pagos</Button>
         {r.st === 'ven' && r.saldo > 0 && can('cartera.editar') && (
           <Button onClick={() => ui.openModal({ type: 'recargo', cids: [r.c.id] })}>Recargo por mora</Button>
         )}
+        {r.saldo > 0 && can('cartera.editar') && <Button onClick={() => ui.openModal({ type: 'carteraAjuste', cid: r.c.id })}>Descuento o incobrable</Button>}
         {r.saldo > 0 && <Button variant="dark" onClick={goAbono}>Registrar abono</Button>}
       </div>
     </>

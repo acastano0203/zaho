@@ -1,32 +1,42 @@
 import { useState } from 'react'
+import { useApp } from '../store/AppStore'
 import { PageHeader } from '../components/ui/PageHeader'
+import { Empty, SubTitle } from '../components/ui/Display'
 import { Segmented } from '../components/ui/Segmented'
-import { ReportVentas } from '../features/reportes/components/ReportVentas'
-import { ReportPrendas } from '../features/reportes/components/ReportPrendas'
+import { fl } from '../../shared/lib/dates'
 import { ReportCartera } from '../features/reportes/components/ReportCartera'
-import { ReportPrestamos } from '../features/reportes/components/ReportPrestamos'
 import { useReports } from '../features/reportes/hooks/useReports'
-import type { RepPeriod } from '../features/reportes/services/reportsService'
+import { EstadoResultados, RangoFechas, ResumenActivos, rangoDe, type Rango } from '../features/reportes/components/Contable'
+import { useRemote } from '../features/contable/hooks/useRemote'
 
+/** Reportes por rango de fechas: estado de resultados y resumen de activos (y seguimiento de cartera) */
 export default function ReportesPage() {
-  const [rv, setRv] = useState<'ventas' | 'prendas' | 'cartera' | 'prestamos'>('ventas')
-  const [rp, setRp] = useState<RepPeriod>('mes')
-  const [sort, setSort] = useState<'unidades' | 'ventas'>('unidades')
-  const r = useReports(rp, sort)
+  const { data } = useApp()
+  const [rv, setRv] = useState<'resultados' | 'cartera'>('resultados')
+  const [rango, setRango] = useState<Rango>(() => rangoDe('mes', data.apertura?.fecha))
+  const rep = useRemote(r => r.contable.reporte(rango.desde, rango.hasta), [rango.desde, rango.hasta])
+  const r = useReports('todo', 'unidades')
 
   return (
     <>
-      <PageHeader title="Reportes" sub={r.label}
-        actions={
-          <>
-            <Segmented full label="Reporte" value={rv} onChange={setRv} options={[{ value: 'ventas', label: 'Ventas' }, { value: 'prendas', label: 'Más vendidas' }, { value: 'cartera', label: 'Cartera' }, { value: 'prestamos', label: 'Préstamos' }]} />
-            <Segmented full label="Periodo" value={rp} onChange={setRp} options={[{ value: 'semana', label: '7 días' }, { value: 'mes', label: 'Mes' }, { value: 'todo', label: 'Todo' }]} />
-          </>
-        } />
-      {rv === 'ventas' && <ReportVentas r={r.sales} />}
-      {rv === 'prendas' && <ReportPrendas r={r.ranking} sort={sort} onSort={setSort} />}
+      <PageHeader title="Reportes" sub={'Del ' + fl(rango.desde) + ' al ' + fl(rango.hasta)}
+        actions={<Segmented full label="Reporte" value={rv} onChange={setRv} options={[{ value: 'resultados', label: 'Resultados y activos' }, { value: 'cartera', label: 'Cartera' }]} />} />
+      {rv === 'resultados' && (
+        <>
+          <RangoFechas value={rango} onChange={setRango} apertura={data.apertura?.fecha} />
+          {rep.error && <Empty>{rep.error}</Empty>}
+          {rep.loading && !rep.value && <p className="text-[13px] text-taupe">Calculando…</p>}
+          {rep.value && (
+            <div className={rep.loading ? 'opacity-60' : ''}>
+              <SubTitle className="mt-0">Estado de resultados</SubTitle>
+              <EstadoResultados rep={rep.value} />
+              <SubTitle>Resumen de activos</SubTitle>
+              <ResumenActivos b={rep.value.balance} fecha={rango.hasta} />
+            </div>
+          )}
+        </>
+      )}
       {rv === 'cartera' && <ReportCartera r={r.cartera} />}
-      {rv === 'prestamos' && <ReportPrestamos loans={r.loans.loans} s={r.loans.s} p={r.loans.p} />}
     </>
   )
 }

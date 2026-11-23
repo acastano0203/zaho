@@ -6,6 +6,8 @@ import { planPreview, saleTotal } from '../../../../domain/rules/finance'
 
 export interface SaleDraft {
   id: string | null
+  /** Fecha de la venta */
+  date: string
   clientId: string | null
   client: string
   phone: string
@@ -41,7 +43,7 @@ function newCredit(id: string, client: string, draft: SaleDraft, total: number):
   return {
     id: 'C-' + id, kind: 'venta', saleId: id, client, clientId: draft.clientId, phone: draft.phone, com: draft.com, created: T,
     due: plan ? plan[plan.length - 1].due : draft.due,
-    abonos: ab ? [{ date: T, val: ab, label: 'Abono inicial', met: draft.met || 'Efectivo' }] : [],
+    abonos: ab ? [{ date: T, val: ab, label: 'Abono inicial', met: draft.met || 'Caja' }] : [],
     plan, planStart: plan && ab ? 1 : 0,
     gestiones: [{ date: T, tipo: 'Venta', nota: 'Venta a crédito' + (plan ? ' · ' + plan.length + ' cuotas de ' + cop(plan[0].amount) : ' · pago único el ' + fl(draft.due)) }],
   }

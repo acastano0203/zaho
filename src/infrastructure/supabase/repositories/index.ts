@@ -3,6 +3,7 @@ import { SupabaseCatalog } from './catalog'
 import { SupabaseBrands } from './brands'
 import { SupabaseCategories } from './categories'
 import { SupabaseCaja } from './caja'
+import { SupabaseContable } from './contable'
 import { SupabaseOrders, SupabaseProducts } from './inventory'
 import { SupabaseSales } from './sales'
 import { SupabaseCartera } from './cartera'
@@ -14,6 +15,7 @@ export function createSupabaseRepositories(): Repositories {
   return {
     catalog,
     caja: new SupabaseCaja(),
+    contable: new SupabaseContable(),
     products: new SupabaseProducts(catalog),
     orders: new SupabaseOrders(catalog),
     sales: new SupabaseSales(catalog),
