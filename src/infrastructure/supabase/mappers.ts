@@ -89,7 +89,7 @@ export function toCartera(r: CuentaRow, methodName: (id: string | null) => strin
     id: r.id, kind: r.tipo, saleId: r.ventas?.codigo, salidaId: r.salidas?.codigo,
     client: r.cliente_nombre, clientId: r.cliente_id, phone: r.telefono ?? '', com: r.comercial_id,
     created: r.fecha_creacion, due: r.fecha_vencimiento, total: r.valor_total == null ? undefined : n(r.valor_total),
-    ref: r.tipo === 'prestamo' ? 'Préstamo ' + (r.salidas?.codigo ?? '') : r.concepto ?? undefined,
+    ref: r.tipo === 'prestamo' ? (r.salidas?.codigo ? 'Préstamo ' + r.salidas.codigo : r.concepto ?? 'Préstamo') : r.concepto ?? undefined,
     concepto: r.concepto ?? undefined, nota: r.nota ?? undefined, met: methodName(r.metodo_pago_id),
     abonos, plan: cuotas, planId: plan?.id ?? null,
     recargos: recs.map(x => ({

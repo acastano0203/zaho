@@ -1,6 +1,7 @@
 import type { AperturaCommand, CompraCommand, ContableRepository, GastoCommand } from '../../../application/ports/contable'
 import type { Compra, ConceptoGasto, CuentaPagar, KardexLinea, ReporteEjercicio } from '../../../domain/entities/contable'
 import { supabase, unwrap } from '../client'
+import { cuotasToJson } from '../mappers'
 
 const n = (v: unknown) => Number(v ?? 0)
 
@@ -40,11 +41,22 @@ export class SupabaseContable implements ContableRepository {
     return unwrap(await supabase().rpc('cargar_saldos_iniciales', {
       p: {
         fecha: c.date, cuentas,
-        inventario: c.inventario.map(i => ({ nombre: i.name.trim(), cantidad: i.qty, costo: i.cost, precio_contado: i.price, precio_credito: i.priceCredit })),
-        cartera: c.cartera.map(x => ({ cliente_id: x.clientId, cliente_nombre: x.client.trim(), telefono: x.phone, valor: x.val })),
+        inventario: c.inventario.map(i => ({
+          nombre: i.name.trim(), cantidad: i.qty, costo: i.cost, precio_contado: i.price, precio_credito: i.priceCredit,
+          codigo: i.code?.trim() || null, categoria: i.cat?.trim() || null, talla: i.size?.trim() || null, stock_minimo: i.min ?? null,
+        })),
+        cartera: c.cartera.map(x => ({
+          cliente_id: x.clientId, cliente_nombre: x.client.trim(), telefono: x.phone, valor: x.val, concepto: x.concepto ?? 'mercancia',
+          plan: x.plan ? { frecuencia: x.plan.freq, cuotas: cuotasToJson(x.plan.cuotas) } : null,
+        })),
         pagar: c.pagar.map(x => ({ proveedor_id: x.supplierId, proveedor_nombre: x.supplier.trim(), valor: x.val })),
       },
     })) as { patrimonio: number }
+  }
+
+  async ajustarSaldosIniciales(cuentas: { cuenta: string; val: number }[], motivo: string) {
+    const lista = await Promise.all(cuentas.map(async x => ({ cuenta_id: await this.cuentaId(x.cuenta), valor: x.val })))
+    return unwrap(await supabase().rpc('ajustar_saldos_iniciales', { p: { motivo: motivo.trim(), cuentas: lista } })) as { patrimonio: number; cambios: number }
   }
 
   async compras(): Promise<Compra[]> {
