@@ -14,6 +14,7 @@ function Base({ size = 18, children, ...rest }: P & { children: React.ReactNode 
 export const IconPlus = (p: P) => <Base {...p}><path d="M12 5v14M5 12h14" /></Base>
 export const IconMinus = (p: P) => <Base {...p}><path d="M5 12h14" /></Base>
 export const IconX = (p: P) => <Base {...p}><path d="M6 6l12 12M18 6 6 18" /></Base>
+export const IconGrid = (p: P) => <Base {...p}><rect x="4" y="4" width="6" height="6" rx="1" /><rect x="14" y="4" width="6" height="6" rx="1" /><rect x="4" y="14" width="6" height="6" rx="1" /><rect x="14" y="14" width="6" height="6" rx="1" /></Base>
 export const IconEdit = (p: P) => <Base {...p}><path d="M4 20h4L19 9l-4-4L4 16z" /></Base>
 export const IconTrash = (p: P) => <Base {...p}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></Base>
 export const IconChevron = (p: P) => <Base {...p}><path d="M6 9l6 6 6-6" /></Base>
