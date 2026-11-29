@@ -74,7 +74,7 @@ export function SaleDrawer({ clientId }: { editId?: string; clientId?: string })
       return
     }
     if (!draft.date) { toast('Escribe la fecha de la venta'); return }
-    if (save(draft)) ui.closeDrawer()
+    if (save(draft, id => ui.openModal({ type: 'invoice', id }))) ui.closeDrawer()
   }
 
   return (

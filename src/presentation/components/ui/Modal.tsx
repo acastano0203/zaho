@@ -26,7 +26,7 @@ export function Modal({ title, kicker, onClose, children }: Props) {
             <IconX size={16} />
           </button>
         </div>
-        <div className="flex flex-col gap-4 overflow-y-auto px-4 py-5 sm:px-6">{children}</div>
+        <div className="flex flex-col gap-4 overflow-y-auto px-4 pt-5 pb-[calc(20px+env(safe-area-inset-bottom))] sm:px-6">{children}</div>
       </div>
     </>
   )

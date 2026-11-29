@@ -36,8 +36,8 @@ export function SalesTable({ rows }: { rows: Row[] }) {
     <DataTable exportar={{ title: 'Ventas' }} columns={columns} rows={rows} rowKey={r => r.sale.id} minWidth={1440} actionsWidth="140px"
       actions={r => (
         <RowActions name={'venta ' + r.sale.id}
-          onDelete={() => ui.openModal({ type: 'confirm', title: 'Anular venta ' + r.sale.id, cta: 'Anular venta',
-            message: 'Se devuelven ' + plural(r.sale.items.reduce((a, i) => a + i.qty, 0), 'unidad', 'unidades') + ' al inventario' + (r.sale.pay === 'contado' ? ', sale el dinero que había entrado' : '') + (r.car ? ' y se borra su cuenta en Cartera con todos sus abonos' : '') + '. Esta acción no se puede deshacer.',
+          onDelete={() => ui.openModal({ type: 'confirm', title: '¿Seguro que quieres anular la venta ' + r.sale.id + '?', cta: 'Sí, anular venta', cancel: 'No, volver',
+            message: 'Venta a ' + (r.sale.client || 'Cliente mostrador') + ' por ' + cop(r.total) + '. Se devuelven ' + plural(r.sale.items.reduce((a, i) => a + i.qty, 0), 'unidad', 'unidades') + ' al inventario' + (r.sale.pay === 'contado' ? ', sale el dinero que había entrado' : '') + (r.car ? ' y se borra su cuenta en Cartera con todos sus abonos' : '') + '. Esta acción no se puede deshacer.',
             onConfirm: () => remove(r.sale.id) })}>
           <Button size="sm" onClick={() => view(r)} aria-label={'Ver detalle de la venta ' + r.sale.id}>Ver</Button>
         </RowActions>

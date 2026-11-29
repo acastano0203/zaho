@@ -4,6 +4,7 @@ import { Drawer } from '../../../components/ui/Drawer'
 import { Button } from '../../../components/ui/Button'
 import { Box, Card, Dot, Pill, Progress, Row, Stat } from '../../../components/ui/Display'
 import { Label } from '../../../components/ui/Field'
+import { IconReceipt, WaIcon } from '../../../components/ui/Icons'
 import { C, QST } from '../../../../shared/lib/constants'
 import { fd, fl, wd } from '../../../../shared/lib/dates'
 import { cap, cop, phone } from '../../../../shared/lib/format'
@@ -96,8 +97,9 @@ export function SaleDetailDrawer({ id }: { id: string }) {
       {credit && !r && <span className="text-xs text-taupe">Esta venta a crédito no tiene cuenta en Cartera.</span>}
 
       <div className="flex flex-wrap gap-2">
-        <Button variant="danger" onClick={() => ui.openModal({ type: 'confirm', title: 'Anular venta ' + s.id, cta: 'Anular venta',
-          message: 'Se devuelven las unidades al inventario' + (credit ? ' y se borra su cuenta en Cartera con sus abonos' : ' y sale el dinero que había entrado') + '. No se puede deshacer.',
+        <Button variant="dark" onClick={() => ui.openModal({ type: 'invoice', id: s.id })}><IconReceipt size={16} />Factura PDF<WaIcon size={14} /></Button>
+        <Button variant="danger" onClick={() => ui.openModal({ type: 'confirm', title: '¿Seguro que quieres anular la venta ' + s.id + '?', cta: 'Sí, anular venta', cancel: 'No, volver',
+          message: 'Venta a ' + (s.client || 'Cliente mostrador') + ' por ' + cop(tot) + '. Se devuelven ' + units + (units === 1 ? ' unidad' : ' unidades') + ' al inventario' + (credit ? ' y se borra su cuenta en Cartera con sus abonos' : ' y sale el dinero que había entrado') + '. No se puede deshacer.',
           onConfirm: () => { const ok = remove(s.id); if (ok) ui.closeDrawer(); return ok } })}>Anular venta</Button>
         {r && <Button variant="dark" onClick={() => ui.openDrawer({ type: 'cartera', cid: r.c.id, sec: 'plan' })}>Ver en Cartera</Button>}
         {s.clientId && <Button onClick={() => ui.openDrawer({ type: 'client', id: s.clientId! })}>Ver cliente</Button>}

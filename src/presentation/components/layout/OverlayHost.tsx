@@ -1,6 +1,7 @@
 import { useUI } from '../../store/UIStore'
 import { SaleDrawer } from '../../features/ventas/components/SaleDrawer'
 import { SaleDetailDrawer } from '../../features/ventas/components/SaleDetailDrawer'
+import { InvoiceModal } from '../../features/ventas/components/InvoiceModal'
 import { KardexDrawer } from '../../features/inventario/components/KardexDrawer'
 import { ClientDrawer } from '../../features/clientes/components/ClientDrawer'
 import { ClientFormModal } from '../../features/clientes/components/ClientFormModal'
@@ -45,6 +46,7 @@ export function OverlayHost() {
       {d?.type === 'cartera' && <CarteraDrawer key={dk} cid={d.cid} sec={d.sec} />}
       {d?.type === 'salida' && <SalidaDrawer key={dk} kind={d.kind} origin={d.origin} />}
 
+      {m?.type === 'invoice' && <InvoiceModal key={mk} id={m.id} />}
       {m?.type === 'wa' && <WhatsAppModal key={mk} cid={m.cid} tpl={m.tpl} />}
       {m?.type === 'order' && <OrderModal key={mk} sup={m.sup} firstPid={m.firstPid} />}
       {m?.type === 'product' && <ProductModal key={mk} id={m.id} onCreated={m.onCreated} />}
@@ -68,7 +70,7 @@ export function OverlayHost() {
       {m?.type === 'arqueo' && <ArqueoModal key={mk + (m.cuentaId ?? '')} cuentaId={m.cuentaId} />}
       {m?.type === 'cuenta' && <CuentaModal key={mk} id={m.id} />}
       {m?.type === 'recargo' && <RecargoModal key={mk} cids={m.cids} onDone={m.onDone} />}
-      {m?.type === 'confirm' && <ConfirmModal key={m.title} title={m.title} message={m.message} cta={m.cta} onConfirm={m.onConfirm} />}
+      {m?.type === 'confirm' && <ConfirmModal key={m.title} title={m.title} message={m.message} cta={m.cta} cancel={m.cancel} onConfirm={m.onConfirm} />}
     </>
   )
 }

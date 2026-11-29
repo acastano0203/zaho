@@ -15,9 +15,10 @@ export type DrawerState =
 
 export type ModalState =
   | { type: 'wa'; cid: string; tpl?: TemplateKey }
+  | { type: 'invoice'; id: string }
   | { type: 'order'; sup?: string; firstPid?: string }
   | { type: 'product'; id?: string; onCreated?: (p: Product) => void }
-  | { type: 'confirm'; title: string; message: string; cta?: string; onConfirm: () => boolean | void }
+  | { type: 'confirm'; title: string; message: string; cta?: string; cancel?: string; onConfirm: () => boolean | void }
   | { type: 'supplier'; id?: string }
   | { type: 'brand'; id?: string }
   | { type: 'categories' }
