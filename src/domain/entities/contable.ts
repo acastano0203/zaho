@@ -103,6 +103,9 @@ export interface ReporteEjercicio {
   resultados: {
     ventas_contado: number
     ventas_credito: number
+    /** Notas crédito del periodo (devoluciones y rebajas): restan ventas */
+    notas_credito?: number
+    /** Ventas netas: contado + crédito − notas crédito */
     ventas: number
     costo_ventas: number
     utilidad_bruta: number

@@ -2,7 +2,7 @@ import type { AppData, CarRow, Product } from '../../../../domain/entities'
 import { C } from '../../../../shared/lib/constants'
 import { DS, MONTHS_SHORT, addDays, addMonths, fl, monthName, plus, today, weekdayIndex } from '../../../../shared/lib/dates'
 import { pct } from '../../../../shared/lib/format'
-import { saleBase, saleCost, saleTotal } from '../../../../domain/rules/finance'
+import { saleBase, saleNetCost, saleNet } from '../../../../domain/rules/finance'
 
 export type RepPeriod = 'semana' | 'mes' | 'todo'
 
@@ -18,8 +18,8 @@ export function periodRange(d: AppData, rp: RepPeriod) {
 export function salesReport(d: AppData, rp: RepPeriod) {
   const { from, to, inR } = periodRange(d, rp)
   const rs = d.sales.filter(x => inR(x.date))
-  const sumT = (arr: typeof rs) => arr.reduce((a, x) => a + saleTotal(x), 0)
-  const tot = sumT(rs), cost = rs.reduce((a, x) => a + saleCost(x, d.products), 0)
+  const sumT = (arr: typeof rs) => arr.reduce((a, x) => a + saleNet(x), 0)
+  const tot = sumT(rs), cost = rs.reduce((a, x) => a + saleNetCost(x, d.products), 0)
   const units = rs.reduce((a, x) => a + x.items.reduce((b, i) => b + i.qty, 0), 0)
   const cont = rs.filter(x => x.pay === 'contado'), cred = rs.filter(x => x.pay === 'credito')
   const tCont = sumT(cont), tCred = sumT(cred)
@@ -50,7 +50,7 @@ export function salesReport(d: AppData, rp: RepPeriod) {
   const byCom = d.comerciales.map(c => {
     const xs = rs.filter(x => x.com === c.id)
     const v = sumT(xs)
-    return { name: c.name, n: xs.length, v, util: v - xs.reduce((a, x) => a + saleCost(x, d.products), 0), comm: (v * c.pct) / 100 }
+    return { name: c.name, n: xs.length, v, util: v - xs.reduce((a, x) => a + saleNetCost(x, d.products), 0), comm: (v * c.pct) / 100 }
   }).sort((a, b) => b.v - a.v)
 
   const byKey = (fn: (p: Product) => string) => {
@@ -118,7 +118,7 @@ export function carteraReport(d: AppData, rows: CarRow[], rp: RepPeriod) {
   const gests = d.cartera.flatMap(c => c.gestiones.filter(g => inR(g.date)))
   const gBy = (t: string) => gests.filter(g => g.tipo === t).length
   const cred = d.sales.filter(x => x.pay === 'credito' && inR(x.date))
-  const tCred = cred.reduce((a, x) => a + saleTotal(x), 0)
+  const tCred = cred.reduce((a, x) => a + saleNet(x), 0)
   const recs = d.cartera.flatMap(c => (c.recargos ?? []).filter(x => inR(x.date)))
   const recargo = recs.reduce((a, x) => a + x.val, 0)
   const loans = open.filter(r => r.c.kind === 'prestamo')

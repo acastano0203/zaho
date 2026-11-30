@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useApp } from '../../../store/AppStore'
 import { C } from '../../../../shared/lib/constants'
-import { saleTotal } from '../../../../domain/rules/finance'
+import { saleNet } from '../../../../domain/rules/finance'
 import type { CarRow, Cliente, Sale } from '../../../../domain/entities'
 import { deleteClient, saveClient, type ClientForm } from '../services/clientsService'
 
@@ -21,7 +21,7 @@ export function useClientSummaries(): ClientSummary[] {
   return useMemo(() => data.clientes.map(c => {
     const sales = data.sales.filter(x => x.clientId === c.id)
     const open = carRows.filter(r => r.c.clientId === c.id && r.saldo > 0)
-    const total = sales.reduce((a, x) => a + saleTotal(x), 0)
+    const total = sales.reduce((a, x) => a + saleNet(x), 0)
     const saldo = open.reduce((a, r) => a + r.saldo, 0)
     const mora = open.some(r => r.st === 'ven')
     const last = sales.slice().sort((a, b) => (a.date < b.date ? 1 : -1))[0]

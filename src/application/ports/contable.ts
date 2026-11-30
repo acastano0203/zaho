@@ -41,6 +41,8 @@ export interface ContableRepository {
   cuentasPagar(): Promise<CuentaPagar[]>
   /** Devuelve el código de la compra (C-001) */
   registrarCompra(c: CompraCommand): Promise<string>
+  /** Corrige una compra ya registrada (rehace inventario, dinero y cuenta por pagar). Devuelve su código */
+  editarCompra(id: string, c: CompraCommand): Promise<string>
   pagarProveedor(cuentaPagarId: string, val: number, cuenta: string, date: string, note: string): Promise<void>
   conceptosGasto(): Promise<ConceptoGasto[]>
   crearConcepto(nombre: string): Promise<void>

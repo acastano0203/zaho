@@ -61,11 +61,13 @@ export async function exportarCierrePdf(rep: ReporteEjercicio, negocio = 'ZAHO')
   const r = rep.resultados
   titulo('a) Estado de resultados')
   const er: [string, number | string][] = [
-    ['Ventas de contado', r.ventas_contado], ['+ Ventas a crédito', r.ventas_credito], ['= Total ventas', r.ventas],
+    ['Ventas de contado', r.ventas_contado], ['+ Ventas a crédito', r.ventas_credito],
+    ...((r.notas_credito ?? 0) > 0 ? [['- Notas crédito (devoluciones y rebajas)', r.notas_credito ?? 0] as [string, number]] : []),
+    ['= Total ventas', r.ventas],
     ['- Costo de lo vendido', r.costo_ventas], ['= Utilidad bruta (margen ' + pct(r.margen_bruto) + ')', r.utilidad_bruta],
     ['- Gastos', r.gastos], ...r.gastos_detalle.map(g => [g.concepto, g.valor] as [string, number]),
   ]
-  const subs = r.gastos_detalle.map((_, i) => 6 + i)
+  const subs = r.gastos_detalle.map((_, i) => ((r.notas_credito ?? 0) > 0 ? 7 : 6) + i)
   if (r.otros_ingresos > 0) er.push(['+ Otros ingresos (recargos por mora)', r.otros_ingresos])
   er.push(['= Utilidad neta (margen ' + pct(r.margen_neto) + ')', r.utilidad_neta])
   estado(er, [2, 4, er.length - 1], subs)

@@ -28,7 +28,23 @@ export interface Product {
 }
 
 /** `cost`: costo total de la línea guardado al vender (costo promedio del momento × cantidad) */
-export interface SaleItem { pid: string; qty: number; price: number; cost?: number }
+/** `lineId`: id de la línea en la base (para las notas crédito) */
+export interface SaleItem { pid: string; qty: number; price: number; cost?: number; lineId?: string }
+/** Nota crédito: corrige una venta ya registrada (devolución de productos y/o rebaja de valor) */
+export interface NotaCredito {
+  codigo: string
+  date: string
+  motivo: string
+  total: number
+  /** Costo de lo devuelto (vuelve al inventario) */
+  costo: number
+  /** Parte que bajó la deuda en Cartera */
+  rebaja: number
+  /** Dinero devuelto al cliente y cuenta de la que salió */
+  reembolso: number
+  cuenta?: string
+  items: { lineId: string; pid: string; qty: number; val: number; cost: number }[]
+}
 
 export interface Sale {
   id: string
@@ -41,11 +57,13 @@ export interface Sale {
   /** Medio de pago de la venta de contado (a qué cuenta de caja entra el dinero) */
   met?: string
   items: SaleItem[]
+  /** Notas crédito de la venta (la venta original no cambia) */
+  notas?: NotaCredito[]
 }
 
 export interface Alloc { n: number; val: number }
 /** `ajuste`: descuento al cliente o deuda incobrable (baja la deuda sin entrar dinero; es gasto) */
-export interface Abono { id?: string; date: string; val: number; label: string; met?: string; alloc?: Alloc[]; ajuste?: 'descuento' | 'incobrable' }
+export interface Abono { id?: string; date: string; val: number; label: string; met?: string; alloc?: Alloc[]; ajuste?: 'descuento' | 'incobrable' | 'nota_credito' }
 export interface Gestion { date: string; tipo: string; nota: string; promesa?: string | null }
 /** Recargo por mora: porcentaje sobre lo vencido o valor fijo */
 export interface RecargoMora {

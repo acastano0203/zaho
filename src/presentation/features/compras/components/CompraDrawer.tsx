@@ -13,6 +13,7 @@ import { plus, today } from '../../../../shared/lib/dates'
 import { cop, norm, num } from '../../../../shared/lib/format'
 import type { PayMode, Product } from '../../../../domain/entities'
 import type { CompraCommand } from '../../../../application/ports/contable'
+import type { Compra } from '../../../../domain/entities/contable'
 
 interface Linea { key: number; productId: string | null; name: string; qty: string; cost: string; price: string; priceCredit: string }
 
@@ -22,17 +23,21 @@ const nueva = (): Linea => ({ key: ++seq, productId: null, name: '', qty: '1', c
 /**
  * Factura de compra: da de alta los productos en el inventario.
  * Cada línea busca un producto existente por nombre o crea uno nuevo.
+ * Con `compra` se edita una factura ya registrada (`due`: vencimiento de su cuenta por pagar).
  */
-export function CompraDrawer({ onClose }: { onClose: () => void }) {
+export function CompraDrawer({ compra, due: dueInicial, onClose }: { compra?: Compra; due?: string; onClose: () => void }) {
   const { data, run, toast, sync } = useApp()
-  const [supplier, setSupplier] = useState('')
-  const [invoice, setInvoice] = useState('')
-  const [date, setDate] = useState(today())
-  const [pay, setPay] = useState<PayMode>('contado')
-  const [cuenta, setCuenta] = useState('Caja')
-  const [due, setDue] = useState(plus(30))
-  const [note, setNote] = useState('')
-  const [lineas, setLineas] = useState<Linea[]>(() => [nueva()])
+  const editando = !!compra
+  const [supplier, setSupplier] = useState(compra?.supplier ?? '')
+  const [invoice, setInvoice] = useState(compra?.invoice ?? '')
+  const [date, setDate] = useState(compra?.date ?? today())
+  const [pay, setPay] = useState<PayMode>(compra?.pay ?? 'contado')
+  const [cuenta, setCuenta] = useState(compra?.cuenta || 'Caja')
+  const [due, setDue] = useState(dueInicial ?? plus(30))
+  const [note, setNote] = useState(compra?.note ?? '')
+  const [lineas, setLineas] = useState<Linea[]>(() => compra?.lines.length
+    ? compra.lines.map(l => ({ ...nueva(), productId: l.productId, name: l.producto, qty: String(l.qty), cost: String(l.cost), price: String(l.price), priceCredit: String(l.priceCredit) }))
+    : [nueva()])
 
   const byName = useMemo(() => new Map(data.products.map(p => [norm(p.name.trim()), p])), [data.products])
   const sup = data.suppliers.find(s => norm(s.name.trim()) === norm(supplier.trim()))
@@ -70,20 +75,22 @@ export function CompraDrawer({ onClose }: { onClose: () => void }) {
       due: pay === 'credito' ? due : undefined, note: note.trim(),
       lines: llenas.map(l => ({ productId: l.productId, name: l.name.trim(), qty: num(l.qty), cost: num(l.cost), price: num(l.price), priceCredit: num(l.priceCredit) })),
     }
-    const ok = await run(r => r.contable.registrarCompra(cmd),
-      codigo => 'Compra ' + codigo + ' registrada · ' + cop(total) + (pay === 'credito' ? ' · quedó en cuentas por pagar' : ' · salió de ' + cuenta))
+    const ok = compra
+      ? await run(r => r.contable.editarCompra(compra.id, cmd), codigo => 'Compra ' + codigo + ' actualizada · ' + cop(total))
+      : await run(r => r.contable.registrarCompra(cmd),
+          codigo => 'Compra ' + codigo + ' registrada · ' + cop(total) + (pay === 'credito' ? ' · quedó en cuentas por pagar' : ' · salió de ' + cuenta))
     if (ok) onClose()
   }
 
   return (
-    <Drawer wide kicker="Factura de compra" title="Nueva compra" onClose={onClose}
+    <Drawer wide kicker={editando ? 'Editar factura de compra · ' + compra.codigo : 'Factura de compra'} title={editando ? 'Editar compra' : 'Nueva compra'} onClose={onClose}
       footer={
         <>
           <div className="min-w-0">
             <span className="text-[11px] uppercase tracking-[0.22em]">Total de la factura</span>
             <div className="font-display text-xl text-ink tabular">{cop(total)}</div>
           </div>
-          <Button variant="dark" size="lg" onClick={() => void submit()} disabled={sync.saving}>{sync.saving ? 'Guardando…' : 'Guardar compra'}</Button>
+          <Button variant="dark" size="lg" onClick={() => void submit()} disabled={sync.saving}>{sync.saving ? 'Guardando…' : editando ? 'Guardar cambios' : 'Guardar compra'}</Button>
         </>
       }>
       <datalist id="dl-proveedores">{data.suppliers.map(s => <option key={s.id} value={s.name} />)}</datalist>
@@ -140,7 +147,9 @@ export function CompraDrawer({ onClose }: { onClose: () => void }) {
         <Row label="Unidades" value={lineas.reduce((a, l) => a + num(l.qty), 0)} />
         <Row strong label="Total de la factura" value={cop(total)} />
       </Card>
-      <span className="text-xs text-taupe">Al guardar: se suma la cantidad al inventario, el costo del producto pasa a ser el promedio ponderado y se actualizan sus precios de venta.</span>
+      {editando
+        ? <span className="text-xs text-taupe">Al guardar: se reemplazan las entradas de esta compra en el inventario (cantidad, valor y costo promedio), se rehace el pago o la cuenta por pagar y se actualizan los precios de venta. Las ventas ya hechas conservan su costo. No se puede quitar mercancía que ya se vendió ni bajar el total por debajo de lo ya pagado al proveedor.</span>
+        : <span className="text-xs text-taupe">Al guardar: se suma la cantidad al inventario, el costo del producto pasa a ser el promedio ponderado y se actualizan sus precios de venta.</span>}
     </Drawer>
   )
 }

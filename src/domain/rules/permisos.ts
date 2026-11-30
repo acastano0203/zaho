@@ -20,7 +20,7 @@ export const MODULOS: ModuloDef[] = [
   { key: 'clientes', label: 'Clientes', acciones: TODAS },
   { key: 'inventario', label: 'Inventario', acciones: ['ver'], ayuda: { ver: 'Solo lectura: se mueve con compras y ventas' } },
   { key: 'cartera', label: 'Cartera', acciones: TODAS, ayuda: { crear: 'Registrar abonos y cuentas', editar: 'Planes de pago' } },
-  { key: 'compras', label: 'Compras y cuentas por pagar', acciones: ['ver', 'crear'], ayuda: { crear: 'Registrar facturas de compra y pagos a proveedores' } },
+  { key: 'compras', label: 'Compras y cuentas por pagar', acciones: ['ver', 'crear', 'editar'], ayuda: { crear: 'Registrar facturas de compra y pagos a proveedores', editar: 'Corregir facturas de compra' } },
   { key: 'proveedores', label: 'Proveedores y marcas', acciones: TODAS },
   { key: 'caja', label: 'Caja', acciones: TODAS, ayuda: { crear: 'Gastos y traslados', editar: 'Arqueos y conceptos de gasto', eliminar: 'Borrar gastos' } },
   { key: 'comerciales', label: 'Comerciales', acciones: TODAS },

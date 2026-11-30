@@ -24,7 +24,7 @@ export function SalesTable({ rows }: { rows: Row[] }) {
       render: r => <button type="button" onClick={() => view(r)} className="max-w-full truncate text-left font-semibold text-ink underline decoration-sand-dark underline-offset-[3px] hover:decoration-char">{r.sale.client}</button> },
     { key: 'com', header: 'Comercial', width: '130px', render: r => comName(data, r.sale.com) },
     { key: 'prods', header: 'Productos', width: 'minmax(200px,2fr)', render: r => <span className="text-taupe" title={itemsLabel(data, r.sale)}>{itemsLabel(data, r.sale)}</span> },
-    { key: 'total', header: 'Total', width: '110px', align: 'right', render: r => <span className="font-semibold text-ink">{cop(r.total)}</span> },
+    { key: 'total', header: 'Total', width: '110px', align: 'right', render: r => <span className="font-semibold text-ink">{cop(r.total)}{r.sale.notas?.length ? <span className="ml-1 text-xs font-normal text-bad" title="Tiene notas crédito: total neto">NC</span> : null}</span> },
     { key: 'cost', header: 'Costo', width: '100px', align: 'right', hideMobile: true, render: r => <span className="text-taupe">{cop(r.cost)}</span> },
     { key: 'util', header: 'Utilidad', width: '110px', align: 'right', render: r => <span className="font-semibold text-util">{cop(r.util)} <span className="font-normal md:hidden">· {r.utilPct}%</span></span> },
     { key: 'pct', header: '%', width: '56px', align: 'right', hideMobile: true, render: r => <span className="text-util">{r.utilPct}%</span> },

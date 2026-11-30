@@ -25,6 +25,7 @@ export default function ComprasPage() {
   const [view, setView] = useState<'facturas' | 'pagar'>('facturas')
   const [nueva, setNueva] = useState(false)
   const [detalle, setDetalle] = useState<Compra | null>(null)
+  const [editar, setEditar] = useState<Compra | null>(null)
   const [pagar, setPagar] = useState<CuentaPagar | null>(null)
   const compras = useRemote(r => r.contable.compras())
   const cuentas = useRemote(r => r.contable.cuentasPagar())
@@ -70,8 +71,13 @@ export default function ComprasPage() {
       {(compras.error || cuentas.error) && <Empty className="mb-4">{compras.error || cuentas.error}</Empty>}
 
       {view === 'facturas' && (lista.length
-        ? <DataTable exportar={{ title: 'Compras' }} columns={cCols} rows={lista} rowKey={c => c.id} minWidth={1000} actionsWidth="70px" onRowOpen={setDetalle}
-            actions={c => <Button size="sm" onClick={() => setDetalle(c)}>Ver</Button>} />
+        ? <DataTable exportar={{ title: 'Compras' }} columns={cCols} rows={lista} rowKey={c => c.id} minWidth={1000} actionsWidth={can('compras.editar') ? '140px' : '70px'} onRowOpen={setDetalle}
+            actions={c => (
+              <div className="flex gap-1.5">
+                <Button size="sm" onClick={() => setDetalle(c)}>Ver</Button>
+                {can('compras.editar') && <Button size="sm" onClick={() => setEditar(c)}>Editar</Button>}
+              </div>
+            )} />
         : !compras.loading && <Empty>Todavía no hay compras. Usa “+ Nueva compra” para registrar la primera factura.</Empty>)}
 
       {view === 'pagar' && (
@@ -89,11 +95,13 @@ export default function ComprasPage() {
       )}
 
       {nueva && <CompraDrawer onClose={() => setNueva(false)} />}
+      {editar && <CompraDrawer compra={editar} due={deudas.find(d => d.compra === editar.codigo)?.due} onClose={() => setEditar(null)} />}
       {pagar && <PagoProveedorModal cuenta={pagar} onClose={() => setPagar(null)} />}
       {detalle && (
         <Drawer wide kicker={fl(detalle.date) + ' · ' + detalle.codigo} title={detalle.supplier + ' · factura ' + detalle.invoice} onClose={() => setDetalle(null)}>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Pill big color={detalle.pay === 'contado' ? C.ok : C.warn}>{detalle.pay === 'contado' ? 'Contado · pagado con ' + detalle.cuenta : 'Crédito · cuenta por pagar'}</Pill>
+            {can('compras.editar') && <Button size="sm" className="ml-auto" onClick={() => { setEditar(detalle); setDetalle(null) }}>Editar compra</Button>}
           </div>
           <div className="rounded-md border border-linen bg-white">
             {detalle.lines.map((l, i) => (

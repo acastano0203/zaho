@@ -89,20 +89,27 @@ export class SupabaseContable implements ContableRepository {
     }))
   }
 
+  /** Cuerpo de registrar_compra / editar_compra */
+  private async compraPayload(c: CompraCommand) {
+    return {
+      proveedor_id: c.supplierId, proveedor_nombre: c.supplier.trim(), numero_factura: c.invoice.trim(), fecha: c.date,
+      forma_pago: c.pay, cuenta_dinero_id: c.pay === 'contado' ? await this.cuentaId(c.cuenta) : null,
+      fecha_vencimiento: c.pay === 'credito' ? c.due || null : null, nota: c.note || null,
+      items: c.lines.map(l => ({
+        producto_id: l.productId, nombre: l.name.trim(), cantidad: l.qty, costo_unitario: l.cost,
+        precio_contado: l.price, precio_credito: l.priceCredit,
+      })),
+    }
+  }
+
   async registrarCompra(c: CompraCommand) {
-    const id = unwrap(await supabase().rpc('registrar_compra', {
-      p: {
-        proveedor_id: c.supplierId, proveedor_nombre: c.supplier.trim(), numero_factura: c.invoice.trim(), fecha: c.date,
-        forma_pago: c.pay, cuenta_dinero_id: c.pay === 'contado' ? await this.cuentaId(c.cuenta) : null,
-        fecha_vencimiento: c.pay === 'credito' ? c.due || null : null, nota: c.note || null,
-        items: c.lines.map(l => ({
-          producto_id: l.productId, nombre: l.name.trim(), cantidad: l.qty, costo_unitario: l.cost,
-          precio_contado: l.price, precio_credito: l.priceCredit,
-        })),
-      },
-    })) as string
+    const id = unwrap(await supabase().rpc('registrar_compra', { p: await this.compraPayload(c) })) as string
     const r = unwrap(await supabase().from('compras').select('codigo').eq('id', id).single()) as { codigo: string }
     return r.codigo
+  }
+
+  async editarCompra(id: string, c: CompraCommand) {
+    return unwrap(await supabase().rpc('editar_compra', { p_compra: id, p: await this.compraPayload(c) })) as string
   }
 
   async pagarProveedor(cuentaPagarId: string, val: number, cuenta: string, date: string, note: string) {

@@ -1,7 +1,7 @@
 import type { AppData, SalidaTipo } from '../../../../domain/entities'
 import { SCALE, TIPO_KEYS, TIPOS } from '../../../../shared/lib/constants'
 import { fl, monthName, plus, today } from '../../../../shared/lib/dates'
-import { saleCost, saleTotal } from '../../../../domain/rules/finance'
+import { saleNetCost, saleNet } from '../../../../domain/rules/finance'
 
 export type BalPeriod = 'hoy' | 'semana' | 'mes'
 
@@ -23,7 +23,7 @@ export function computeBalance(d: AppData, p: BalPeriod) {
   const { colors } = typeColors(d)
 
   const contado = d.sales.filter(x => x.pay === 'contado' && inR(x.date))
-  const vCont = contado.reduce((a, x) => a + saleTotal(x), 0)
+  const vCont = contado.reduce((a, x) => a + saleNet(x), 0)
   let abCli = 0, abLoan = 0, nIn = contado.length
   d.cartera.forEach(c => c.abonos.forEach(a => {
     if (!inR(a.date)) return
@@ -36,8 +36,8 @@ export function computeBalance(d: AppData, p: BalPeriod) {
   const inTot = vCont + abCli + abLoan
   const outTot = byT.reduce((a, b) => a + b.v, 0)
   const salesP = d.sales.filter(x => inR(x.date))
-  const vTot = salesP.reduce((a, x) => a + saleTotal(x), 0)
-  const cmv = salesP.reduce((a, x) => a + saleCost(x, d.products), 0)
+  const vTot = salesP.reduce((a, x) => a + saleNet(x), 0)
+  const cmv = salesP.reduce((a, x) => a + saleNetCost(x, d.products), 0)
   const gOp = outP.filter(g => ['transporte', 'operativo', 'comerciales', 'otro'].includes(g.tipo)).reduce((a, g) => a + g.val, 0)
 
   return {

@@ -18,7 +18,7 @@ const BAD: RGB = [166, 90, 74]
 export const NEGOCIO = 'ZAHO'
 
 const fecha = (s: string) => fl(s) + ' de ' + s.slice(0, 4)
-const ajusteLabel = { descuento: 'Descuento', incobrable: 'Deuda incobrable' } as const
+const ajusteLabel = { descuento: 'Descuento', incobrable: 'Deuda incobrable', nota_credito: 'Nota crédito' } as const
 
 /** Resumen de la venta en texto (mensaje de WhatsApp que acompaña la factura) */
 export function invoiceMessage(s: Sale, r: CarRow | undefined, negocio = NEGOCIO) {

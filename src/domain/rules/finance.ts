@@ -8,6 +8,13 @@ import { skuInOpenOrder } from './pedidos'
 /** La venta a crédito cuesta lo mismo que de contado: no hay recargo por crédito.
  *  Los recargos se cobran solo en Cartera, cuando una cuenta se vence (recargo por mora). */
 export const saleTotal = (s: Pick<Sale, 'items'>) => s.items.reduce((a, i) => a + i.qty * i.price, 0)
+/** Valor acreditado por notas crédito (devoluciones y rebajas) */
+export const saleCredits = (s: Pick<Sale, 'notas'>) => (s.notas ?? []).reduce((a, n) => a + n.total, 0)
+/** Total neto de la venta: original menos notas crédito */
+export const saleNet = (s: Pick<Sale, 'items' | 'notas'>) => saleTotal(s) - saleCredits(s)
+/** Unidades y valor ya acreditados de una línea de la venta */
+export const lineCredited = (s: Pick<Sale, 'notas'>, lineId: string | undefined) =>
+  (s.notas ?? []).flatMap(n => n.items).filter(x => x.lineId === lineId).reduce((a, x) => ({ qty: a.qty + x.qty, val: a.val + x.val, cost: a.cost + x.cost }), { qty: 0, val: 0, cost: 0 })
 export const saleBase = (s: Pick<Sale, 'items'>) => s.items.reduce((a, i) => a + i.qty * i.price, 0)
 export const saleCost = (s: Pick<Sale, 'items'>, products: Product[]) =>
   s.items.reduce((a, i) => {
@@ -16,6 +23,8 @@ export const saleCost = (s: Pick<Sale, 'items'>, products: Product[]) =>
     const p = products.find(x => x.id === i.pid)
     return a + i.qty * (p ? p.cost : 0)
   }, 0)
+/** Costo neto: costo de la venta menos el costo de lo devuelto con notas crédito */
+export const saleNetCost = (s: Pick<Sale, 'items' | 'notas'>, products: Product[]) => saleCost(s, products) - (s.notas ?? []).reduce((a, n) => a + n.costo, 0)
 export const saleUnits = (s: Pick<Sale, 'items'>) => s.items.reduce((a, i) => a + i.qty, 0)
 
 /* ---------- productos ---------- */

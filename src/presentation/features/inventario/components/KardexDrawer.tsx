@@ -11,7 +11,7 @@ import { useRemote } from '../../contable/hooks/useRemote'
 
 const TIPO: Record<string, [string, string]> = {
   inicial: ['Inventario inicial', C.ink], compra: ['Entrada por compra', C.ok], venta: ['Salida por venta', C.bad],
-  anulacion_venta: ['Venta anulada', C.warn], recepcion_pedido: ['Pedido recibido', C.stone], ajuste: ['Ajuste', C.stone],
+  anulacion_venta: ['Venta anulada', C.warn], devolucion_venta: ['Devolución (nota crédito)', C.ok], recepcion_pedido: ['Pedido recibido', C.stone], ajuste: ['Ajuste', C.stone],
   traslado_entrada: ['Traslado', C.stone], traslado_salida: ['Traslado', C.stone],
 }
 

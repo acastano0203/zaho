@@ -27,7 +27,12 @@ export interface InventarioRow {
 export interface VentaRow {
   id: string; codigo: string; fecha: string; cliente_id: string | null; cliente_nombre: string; telefono: string | null
   comercial_id: string | null; forma_pago: 'contado' | 'credito'; metodo_pago_id: string | null
-  venta_items: { producto_id: string; bodega_id: string; cantidad: number; precio_unitario: number | string; costo_unitario: number | string; costo_total: number | string | null }[]
+  venta_items: { id: string; producto_id: string; bodega_id: string; cantidad: number; precio_unitario: number | string; costo_unitario: number | string; costo_total: number | string | null }[]
+  notas_credito?: {
+    codigo: string; fecha: string; motivo: string; total: number | string; costo: number | string; rebaja_cartera: number | string; reembolso: number | string
+    created_at: string; cuentas_dinero: { nombre: string } | null
+    nota_credito_items: { venta_item_id: string; producto_id: string; cantidad: number; valor: number | string; costo: number | string }[]
+  }[]
 }
 export interface CuotaRow { id: string; numero: number; fecha_vencimiento: string; valor: number | string }
 export interface CuentaRow {
@@ -36,7 +41,7 @@ export interface CuentaRow {
   concepto: string | null; nota: string | null; metodo_pago_id: string | null
   ventas: { codigo: string } | null
   salidas: { codigo: string } | null
-  abonos: { id: string; fecha: string; valor: number | string; etiqueta: string; ajuste?: 'descuento' | 'incobrable' | null; metodo_pago_id: string | null; plan_id: string | null; created_at: string; abono_aplicaciones: { cuota_id: string; valor: number | string }[] }[]
+  abonos: { id: string; fecha: string; valor: number | string; etiqueta: string; ajuste?: 'descuento' | 'incobrable' | 'nota_credito' | null; metodo_pago_id: string | null; plan_id: string | null; created_at: string; abono_aplicaciones: { cuota_id: string; valor: number | string }[] }[]
   planes_pago: { id: string; vigente: boolean; created_at: string; cuotas: CuotaRow[] }[]
   recargos_cartera?: { id: string; fecha: string; tipo: 'porcentaje' | 'valor'; porcentaje: number | string | null; base: number | string; valor: number | string; nota: string | null; created_at: string; cuotas: { numero: number } | null }[]
   gestiones_cobro: { fecha: string; tipo: string; nota: string; fecha_promesa: string | null; created_at: string }[]
@@ -63,7 +68,15 @@ export const toSale = (r: VentaRow): Sale => ({
   com: r.comercial_id ?? '', pay: r.forma_pago,
   items: r.venta_items.map(i => ({
     pid: productKey(i.producto_id, i.bodega_id), qty: i.cantidad, price: n(i.precio_unitario),
-    cost: i.costo_total == null ? i.cantidad * n(i.costo_unitario) : n(i.costo_total),
+    cost: i.costo_total == null ? i.cantidad * n(i.costo_unitario) : n(i.costo_total), lineId: i.id,
+  })),
+  notas: (r.notas_credito ?? []).slice().sort((a, b) => (a.created_at < b.created_at ? -1 : 1)).map(nc => ({
+    codigo: nc.codigo, date: nc.fecha, motivo: nc.motivo, total: n(nc.total), costo: n(nc.costo),
+    rebaja: n(nc.rebaja_cartera), reembolso: n(nc.reembolso), cuenta: nc.cuentas_dinero?.nombre,
+    items: nc.nota_credito_items.map(x => {
+      const line = r.venta_items.find(i => i.id === x.venta_item_id)
+      return { lineId: x.venta_item_id, pid: productKey(x.producto_id, line?.bodega_id ?? ''), qty: x.cantidad, val: n(x.valor), cost: n(x.costo) }
+    }),
   })),
 })
 

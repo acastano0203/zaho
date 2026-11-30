@@ -4,7 +4,7 @@ import { isRemote } from '../../../../infrastructure/container'
 import { cancelSale, registerSale, type RegisterSaleInput } from '../../../../application/use-cases/ventas'
 import { today, monthName } from '../../../../shared/lib/dates'
 import { cap, cop, num } from '../../../../shared/lib/format'
-import { saleCost, saleTotal } from '../../../../domain/rules/finance'
+import { saleNetCost, saleNet } from '../../../../domain/rules/finance'
 import { bySaleId, saleStatus } from '../../../lib/selectors'
 import { deleteSale, quickClient, saveSale, type SaleDraft } from '../services/salesService'
 
@@ -16,7 +16,7 @@ export function useSalesList() {
     const rows = data.sales.slice()
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.id < b.id ? 1 : -1))
       .map(s => {
-        const total = saleTotal(s), cost = saleCost(s, data.products)
+        const total = saleNet(s), cost = saleNetCost(s, data.products)
         return { sale: s, total, cost, util: total - cost, utilPct: total ? Math.round(((total - cost) / total) * 100) : 0, status: saleStatus(s, car[s.id]), car: car[s.id] }
       })
     const month = rows.filter(r => r.sale.date.slice(0, 7) === T.slice(0, 7))

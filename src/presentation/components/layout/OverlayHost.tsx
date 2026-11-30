@@ -2,6 +2,7 @@ import { useUI } from '../../store/UIStore'
 import { SaleDrawer } from '../../features/ventas/components/SaleDrawer'
 import { SaleDetailDrawer } from '../../features/ventas/components/SaleDetailDrawer'
 import { InvoiceModal } from '../../features/ventas/components/InvoiceModal'
+import { NotaCreditoModal } from '../../features/ventas/components/NotaCreditoModal'
 import { KardexDrawer } from '../../features/inventario/components/KardexDrawer'
 import { ClientDrawer } from '../../features/clientes/components/ClientDrawer'
 import { ClientFormModal } from '../../features/clientes/components/ClientFormModal'
@@ -47,6 +48,7 @@ export function OverlayHost() {
       {d?.type === 'salida' && <SalidaDrawer key={dk} kind={d.kind} origin={d.origin} />}
 
       {m?.type === 'invoice' && <InvoiceModal key={mk} id={m.id} />}
+      {m?.type === 'notaCredito' && <NotaCreditoModal key={mk} id={m.id} />}
       {m?.type === 'wa' && <WhatsAppModal key={mk} cid={m.cid} tpl={m.tpl} />}
       {m?.type === 'order' && <OrderModal key={mk} sup={m.sup} firstPid={m.firstPid} />}
       {m?.type === 'product' && <ProductModal key={mk} id={m.id} onCreated={m.onCreated} />}

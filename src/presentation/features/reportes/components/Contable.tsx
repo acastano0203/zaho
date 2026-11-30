@@ -65,6 +65,7 @@ export function EstadoResultados({ rep, completo }: { rep: ReporteEjercicio; com
         <>
           <Linea label="Ventas de contado" value={r.ventas_contado} />
           <Linea op="+" label="Ventas a crédito" value={r.ventas_credito} />
+          {(r.notas_credito ?? 0) > 0 && <Linea op="−" label="Notas crédito (devoluciones y rebajas)" value={r.notas_credito ?? 0} />}
           <Linea op="=" tono="total" label="Total ventas" value={r.ventas} />
         </>
       ) : <Linea label="Ventas" value={r.ventas} />}

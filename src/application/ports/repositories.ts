@@ -96,7 +96,20 @@ export interface SaleRepository {
   list(): Promise<AppData['sales']>
   register(cmd: RegisterSaleCommand): Promise<string>
   cancel(saleId: string): Promise<void>
+  /** Nota crédito sobre una venta: devolución y/o rebaja. Devuelve el código (NC-001) y cómo se repartió */
+  creditNote(cmd: CreditNoteCommand): Promise<CreditNoteResult>
 }
+
+export interface CreditNoteCommand {
+  saleId: string
+  date: string
+  motivo: string
+  /** Cuenta de la que sale el dinero que se le devuelve al cliente (si hay reembolso) */
+  cuenta: string
+  /** lineId: id de la línea de la venta · qty: unidades devueltas · val: valor a acreditar */
+  lines: { lineId: string; qty: number; val: number }[]
+}
+export interface CreditNoteResult { codigo: string; total: number; reembolso: number; rebaja: number }
 
 export interface CarteraRepository {
   list(): Promise<AppData['cartera']>

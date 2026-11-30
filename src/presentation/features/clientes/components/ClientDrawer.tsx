@@ -6,7 +6,7 @@ import { Label } from '../../../components/ui/Field'
 import { WaIcon } from '../../../components/ui/Icons'
 import { fd, fl } from '../../../../shared/lib/dates'
 import { cop, phone, waLink } from '../../../../shared/lib/format'
-import { saleTotal, stInfo } from '../../../../domain/rules/finance'
+import { saleNet, stInfo } from '../../../../domain/rules/finance'
 import { useApp } from '../../../store/AppStore'
 import { itemsLabel } from '../../../lib/selectors'
 import { useClientSummaries } from '../hooks/useClients'
@@ -63,7 +63,7 @@ export function ClientDrawer({ id }: { id: string }) {
             <button key={s.id} type="button" onClick={() => ui.openDrawer({ type: 'saleDetail', id: s.id })}
               className="grid min-h-[52px] w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-t border-line px-3 py-2.5 text-left first:border-t-0 hover:bg-mist">
               <span className="font-semibold text-ink">{s.id} · {fd(s.date)}</span>
-              <span className="font-semibold text-ink tabular">{cop(saleTotal(s))}</span>
+              <span className="font-semibold text-ink tabular">{cop(saleNet(s))}</span>
               <span className="truncate text-xs text-taupe">{itemsLabel(data, s)}</span>
               <span className="text-right text-xs text-taupe">{s.pay === 'contado' ? 'Contado' : 'Crédito'}</span>
             </button>
