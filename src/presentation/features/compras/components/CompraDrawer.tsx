@@ -5,6 +5,7 @@ import { Button } from '../../../components/ui/Button'
 import { Chips } from '../../../components/ui/Chip'
 import { Box, Card, Pill, Row } from '../../../components/ui/Display'
 import { Field, Input, Label } from '../../../components/ui/Field'
+import { Combobox, type ComboOption } from '../../../components/ui/Combobox'
 import { MoneyInput } from '../../../components/ui/MoneyInput'
 import { Segmented } from '../../../components/ui/Segmented'
 import { IconPlus, IconX } from '../../../components/ui/Icons'
@@ -40,6 +41,13 @@ export function CompraDrawer({ compra, due: dueInicial, onClose }: { compra?: Co
     : [nueva()])
 
   const byName = useMemo(() => new Map(data.products.map(p => [norm(p.name.trim()), p])), [data.products])
+  const optProveedores = useMemo<ComboOption[]>(() => data.suppliers
+    .map(s => ({ value: s.name, hint: s.brands.join(', '), search: s.name + ' ' + s.brands.join(' ') + ' ' + (s.doc ?? '') }))
+    .sort((a, b) => a.value.localeCompare(b.value, 'es')), [data.suppliers])
+  /** Un producto por nombre (en Supabase hay una fila por bodega) */
+  const optProductos = useMemo<ComboOption[]>(() => [...byName.values()]
+    .map(p => ({ value: p.name, hint: [p.brand, p.code].filter(Boolean).join(' · '), search: [p.name, p.brand, p.code, p.cat, p.size, p.color].join(' ') }))
+    .sort((a, b) => a.value.localeCompare(b.value, 'es')), [byName])
   const sup = data.suppliers.find(s => norm(s.name.trim()) === norm(supplier.trim()))
 
   const setLinea = (key: number, patch: Partial<Linea>) => setLineas(ls => ls.map(l => (l.key === key ? { ...l, ...patch } : l)))
@@ -93,12 +101,9 @@ export function CompraDrawer({ compra, due: dueInicial, onClose }: { compra?: Co
           <Button variant="dark" size="lg" onClick={() => void submit()} disabled={sync.saving}>{sync.saving ? 'Guardando…' : editando ? 'Guardar cambios' : 'Guardar compra'}</Button>
         </>
       }>
-      <datalist id="dl-proveedores">{data.suppliers.map(s => <option key={s.id} value={s.name} />)}</datalist>
-      <datalist id="dl-productos">{data.products.map(p => <option key={p.id} value={p.name} />)}</datalist>
-
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
         <Field label={<>Proveedor {supplier.trim() && !sup && <span className="normal-case tracking-normal text-warn">· nuevo</span>}</>}>
-          <Input list="dl-proveedores" value={supplier} onChange={e => setSupplier(e.target.value)} placeholder="Buscar o escribir uno nuevo" />
+          <Combobox options={optProveedores} value={supplier} onChange={setSupplier} placeholder="Buscar o escribir uno nuevo" />
         </Field>
         <Field label="Número de factura"><Input value={invoice} onChange={e => setInvoice(e.target.value)} placeholder="Ej. FV-1024" /></Field>
         <Field label="Fecha"><Input type="date" value={date} max={today()} onChange={e => setDate(e.target.value)} /></Field>
@@ -125,7 +130,7 @@ export function CompraDrawer({ compra, due: dueInicial, onClose }: { compra?: Co
           <div key={l.key} className="flex flex-col gap-2.5 rounded-md border border-linen bg-white p-3">
             <div className="flex items-end gap-2">
               <Field className="flex-1" label={<>Producto {i + 1} {l.name.trim() && <Pill color={l.productId ? C.ok : C.warn}>{l.productId ? 'existente' : 'nuevo'}</Pill>}</>}>
-                <Input list="dl-productos" value={l.name} onChange={e => setName(l, e.target.value)} placeholder="Buscar o escribir el nombre" aria-label={'Producto ' + (i + 1)} />
+                <Combobox options={optProductos} value={l.name} onChange={v => setName(l, v)} placeholder="Buscar o escribir el nombre" aria-label={'Producto ' + (i + 1)} />
               </Field>
               <Button size="icon" variant="ghost" aria-label={'Quitar producto ' + (i + 1)} disabled={lineas.length === 1}
                 onClick={() => setLineas(ls => ls.filter(x => x.key !== l.key))}><IconX size={15} /></Button>
