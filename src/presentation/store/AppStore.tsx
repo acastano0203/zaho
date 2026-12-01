@@ -37,6 +37,14 @@ interface AppCtx {
   reset: () => void
   /** Modo Supabase: estado de la carga de datos */
   sync: { status: SyncStatus; error: string; saving: boolean }
+  /**
+   * Versión de los datos confirmados por la base: sube cada vez que llega una recarga.
+   * Las consultas directas (reportes, compras, kárdex) se repiten cuando cambia,
+   * así nunca leen la base antes de que termine de guardarse un cambio.
+   */
+  rev: number
+  /** Hora (ms) de la última recarga completa desde la base */
+  loadedAt: number
   reload: () => Promise<void>
   /**
    * Operación directa contra la base (pantallas del flujo contable): espera la respuesta,
@@ -77,11 +85,20 @@ function legacyCategories(d: AppData, defaults: AppData['categories']): AppData[
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
+/** Cada cuánto se traen los cambios hechos desde otros equipos mientras la app está visible */
+const AUTO_RELOAD_MS = 60_000
+/** Al volver a la app (otra pestaña, tablet bloqueada) se recarga si los datos tienen más de esto */
+const STALE_MS = 15_000
+
 export function AppStoreProvider({ children }: { children: ReactNode }) {
   const remote = isRemote()
   const [data, setData] = useState<AppData>(load)
   const [toastMsg, setToastMsg] = useState('')
   const [sync, setSync] = useState<AppCtx['sync']>({ status: remote ? 'idle' : 'ready', error: '', saving: false })
+  const [rev, setRev] = useState(0)
+  const [loadedAt, setLoadedAt] = useState(0)
+  const loadedAtRef = useRef(0)
+  const loading = useRef(false)
   const dataRef = useRef(data)
   dataRef.current = data
   const tm = useRef<number | undefined>(undefined)
@@ -105,6 +122,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(async () => {
     if (!remote) return
     const n = ++loadSeq.current
+    loading.current = true
     setSync(s => ({ ...s, status: s.status === 'ready' ? 'ready' : 'loading', error: '' }))
     try {
       const d = await loadAppData(getRepositories())
@@ -112,11 +130,17 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       if (n !== loadSeq.current || pending.current > 0) return
       dataRef.current = d
       setData(d)
+      const t = Date.now()
+      loadedAtRef.current = t
+      setLoadedAt(t)
+      setRev(v => v + 1)
       setSync(s => ({ ...s, status: 'ready', error: '' }))
     } catch (e) {
       if (n !== loadSeq.current) return
       setSync(s => (s.status === 'ready' ? s : { ...s, status: 'error', error: errMsg(e) }))
       toast('No se pudieron cargar los datos: ' + errMsg(e))
+    } finally {
+      if (n === loadSeq.current) loading.current = false
     }
   }, [remote, toast])
 
@@ -131,6 +155,30 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setSync({ status: 'idle', error: '', saving: false })
     })
   }, [remote])
+
+  /**
+   * Trae los cambios hechos desde otros equipos (otra caja, la tablet…):
+   * al volver a la app y cada minuto mientras está visible. No interrumpe un guardado en curso.
+   */
+  useEffect(() => {
+    if (!remote) return
+    const tick = (minAge: number) => {
+      if (document.visibilityState !== 'visible' || pending.current > 0 || loading.current) return
+      if (!loadedAtRef.current || Date.now() - loadedAtRef.current < minAge) return
+      void reload()
+    }
+    const onVisible = () => tick(STALE_MS)
+    const iv = window.setInterval(() => tick(AUTO_RELOAD_MS), AUTO_RELOAD_MS)
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', onVisible)
+    window.addEventListener('online', onVisible)
+    return () => {
+      window.clearInterval(iv)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', onVisible)
+      window.removeEventListener('online', onVisible)
+    }
+  }, [remote, reload])
 
   const commit = useCallback((fn: (d: AppData) => Result, persist?: Persist) => {
     const before = dataRef.current
@@ -182,7 +230,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const carRows = useMemo(() => buildCarRows(data), [data])
 
-  return <Ctx.Provider value={{ data, carRows, commit, toast, toastMsg, reset, sync, reload, run }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ data, carRows, commit, toast, toastMsg, reset, sync, rev, loadedAt, reload, run }}>{children}</Ctx.Provider>
 }
 
 export function useApp() {

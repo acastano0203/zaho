@@ -13,7 +13,10 @@ import { useRemote } from '../features/contable/hooks/useRemote'
 export default function ReportesPage() {
   const { data } = useApp()
   const [rv, setRv] = useState<'resultados' | 'cartera'>('resultados')
-  const [rango, setRango] = useState<Rango>(() => rangoDe('mes', data.apertura?.fecha))
+  const [sel, setRango] = useState<Rango>(() => rangoDe('mes', data.apertura?.fecha))
+  // Los periodos predefinidos se recalculan siempre: si la app quedó abierta desde ayer o la fecha
+  // de apertura llegó después de abrir la página, el rango sigue siendo el correcto
+  const rango = sel.preset === 'rango' ? sel : rangoDe(sel.preset, data.apertura?.fecha, sel)
   const rep = useRemote(r => r.contable.reporte(rango.desde, rango.hasta), [rango.desde, rango.hasta])
   const r = useReports('todo', 'unidades')
 
@@ -26,6 +29,7 @@ export default function ReportesPage() {
           <RangoFechas value={rango} onChange={setRango} apertura={data.apertura?.fecha} />
           {rep.error && <Empty>{rep.error}</Empty>}
           {rep.loading && !rep.value && <p className="text-[13px] text-taupe">Calculando…</p>}
+          {rep.loading && rep.value && <p className="text-[12px] text-taupe" aria-live="polite">Actualizando cifras…</p>}
           {rep.value && (
             <div className={rep.loading ? 'opacity-60' : ''}>
               <SubTitle className="mt-0">Estado de resultados</SubTitle>

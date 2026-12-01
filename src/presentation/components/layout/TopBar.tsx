@@ -1,9 +1,34 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useUI } from '../../store/UIStore'
-import { IconShield, LogoMark } from '../ui/Icons'
+import { useApp } from '../../store/AppStore'
+import { isRemote } from '../../../infrastructure/container'
+import { IconReset, IconShield, LogoMark } from '../ui/Icons'
 import { useKpis } from './useKpis'
 import { UserMenu } from './UserMenu'
 import { useSession } from '../../store/SessionStore'
+
+/** Trae de nuevo los datos de la base y muestra si hay un guardado en curso */
+function SyncButton() {
+  const { sync, reload, loadedAt } = useApp()
+  const [busy, setBusy] = useState(false)
+  if (!isRemote()) return null
+  const activo = busy || sync.saving
+  const hora = loadedAt ? new Date(loadedAt).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }) : ''
+  const title = sync.saving ? 'Guardando cambios…' : 'Actualizar datos' + (hora ? ' · última actualización ' + hora : '')
+  const click = async () => {
+    if (activo) return
+    setBusy(true)
+    try { await reload() } finally { setBusy(false) }
+  }
+  return (
+    <button type="button" onClick={() => void click()} aria-label={title} title={title} aria-busy={activo}
+      className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-sand-dark text-ink hover:bg-cream disabled:opacity-60">
+      <IconReset className={activo ? 'animate-spin [animation-direction:reverse]' : ''} />
+      {sync.saving && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-warn" aria-hidden="true" />}
+    </button>
+  )
+}
 
 export function TopBar() {
   const kpis = useKpis()
@@ -31,6 +56,7 @@ export function TopBar() {
         + NUEVA VENTA
       </button>}
 
+      <div className="xl:order-last"><SyncButton /></div>
       <div className="xl:order-last"><UserMenu /></div>
 
       {showKpis && <div aria-label="Indicadores del día"

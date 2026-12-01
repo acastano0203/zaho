@@ -24,12 +24,15 @@ export default function ComprasPage() {
   const { can } = useSession()
   const [view, setView] = useState<'facturas' | 'pagar'>('facturas')
   const [nueva, setNueva] = useState(false)
-  const [detalle, setDetalle] = useState<Compra | null>(null)
+  // Se guarda solo el id: así el detalle abierto se actualiza cuando la base trae la compra editada
+  const [detalleId, setDetalleId] = useState<string | null>(null)
   const [editar, setEditar] = useState<Compra | null>(null)
   const [pagar, setPagar] = useState<CuentaPagar | null>(null)
   const compras = useRemote(r => r.contable.compras())
   const cuentas = useRemote(r => r.contable.cuentasPagar())
   const lista = compras.value ?? []
+  const detalle = detalleId ? lista.find(c => c.id === detalleId) ?? null : null
+  const setDetalle = (c: Compra | null) => setDetalleId(c?.id ?? null)
   const deudas = cuentas.value ?? []
   const pendientes = deudas.filter(d => d.saldo > 0)
   const sinApertura = data.apertura === null
@@ -69,6 +72,7 @@ export default function ComprasPage() {
         } />
       {sinApertura && <Empty className="mb-4">Primero carga los <b>saldos iniciales</b> (menú Saldos iniciales). Después podrás registrar compras.</Empty>}
       {(compras.error || cuentas.error) && <Empty className="mb-4">{compras.error || cuentas.error}</Empty>}
+      {(compras.loading || cuentas.loading) && (compras.value || cuentas.value) && <p className="mb-2 text-[12px] text-taupe" aria-live="polite">Actualizando…</p>}
 
       {view === 'facturas' && (lista.length
         ? <DataTable exportar={{ title: 'Compras' }} columns={cCols} rows={lista} rowKey={c => c.id} minWidth={1000} actionsWidth={can('compras.editar') ? '140px' : '70px'} onRowOpen={setDetalle}

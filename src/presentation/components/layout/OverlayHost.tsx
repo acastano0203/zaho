@@ -8,6 +8,7 @@ import { ClientDrawer } from '../../features/clientes/components/ClientDrawer'
 import { ClientFormModal } from '../../features/clientes/components/ClientFormModal'
 import { CarteraDrawer } from '../../features/cartera/components/CarteraDrawer'
 import { WhatsAppModal } from '../../features/cartera/components/WhatsAppModal'
+import { ReciboAbonoModal } from '../../features/cartera/components/ReciboAbonoModal'
 import { SalidaDrawer } from '../../features/salidas/components/SalidaDrawer'
 import { OrderModal } from '../../features/pedidos/components/OrderModal'
 import { ProductModal } from '../../features/inventario/components/ProductModal'
@@ -50,6 +51,7 @@ export function OverlayHost() {
       {m?.type === 'invoice' && <InvoiceModal key={mk} id={m.id} />}
       {m?.type === 'notaCredito' && <NotaCreditoModal key={mk} id={m.id} />}
       {m?.type === 'wa' && <WhatsAppModal key={mk} cid={m.cid} tpl={m.tpl} />}
+      {m?.type === 'reciboAbono' && <ReciboAbonoModal key={mk + m.idx} cid={m.cid} idx={m.idx} />}
       {m?.type === 'order' && <OrderModal key={mk} sup={m.sup} firstPid={m.firstPid} />}
       {m?.type === 'product' && <ProductModal key={mk} id={m.id} onCreated={m.onCreated} />}
       {m?.type === 'adjust' && <AdjustModal key={mk} pid={m.pid} />}

@@ -42,10 +42,13 @@ export function CarteraAbonoTab({ r, onDone }: { r: CarRow; onDone: (done: boole
     setSel(sel.includes(n) ? sel.filter(x => x !== n) : [...sel, n].sort((a, b) => a - b))
   }
   const submit = () => {
+    // El abono nuevo queda al final del historial: esa es la posición de su remisión
+    const idx = r.c.abonos.length
     const res = abono(r.c.id, amt, met, mode, sel)
     if (!res.ok) return
     onDone(res.done)
-    if (res.done && r.c.kind !== 'prestamo') setTimeout(() => ui.openModal({ type: 'wa', cid: r.c.id, tpl: 'gracias' }), 60)
+    // Remisión del abono con el estado en que queda la cuenta, lista para enviar por WhatsApp
+    setTimeout(() => ui.openModal({ type: 'reciboAbono', cid: r.c.id, idx }), 60)
   }
 
   return (
@@ -83,6 +86,7 @@ export function CarteraAbonoTab({ r, onDone }: { r: CarRow; onDone: (done: boole
       </div>
       {left && <Box warn>{left}</Box>}
       <Button variant="dark" size="lg" onClick={submit}>Registrar abono de {cop(Math.min(amt, r.saldo))}</Button>
+      <span className="-mt-1 text-center text-xs text-taupe">Al registrarlo se genera la remisión para enviarla al cliente por WhatsApp.</span>
     </>
   )
 }

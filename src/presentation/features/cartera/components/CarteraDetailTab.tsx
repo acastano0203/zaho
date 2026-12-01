@@ -8,7 +8,8 @@ import { daysLabel, stInfo } from '../../../../domain/rules/finance'
 import { cop, phone } from '../../../../shared/lib/format'
 import { comName } from '../../../lib/selectors'
 import { useSession } from '../../../store/SessionStore'
-import { IconTrash } from '../../../components/ui/Icons'
+import { IconReceipt, IconTrash } from '../../../components/ui/Icons'
+import { tieneRemision } from '../services/reciboAbono'
 import { useCarteraActions } from '../hooks/useCartera'
 import type { CarRow, CuotaCalc } from '../../../../domain/entities'
 
@@ -43,7 +44,8 @@ export function CarteraDetailTab({ r, goPlan, goAbono }: { r: CarRow; goPlan: ()
   if (r.mora > 0) rows.splice(1, 0, ['Recargos por mora', '+' + cop(r.mora)], ['Total a cobrar', cop(r.total)])
   const recargos = (r.c.recargos ?? []).slice().reverse()
   const T = today()
-  const abonos = r.c.abonos.slice().reverse()
+  // Más reciente primero, conservando la posición real (la remisión se identifica por ella)
+  const abonos = r.c.abonos.map((a, i) => ({ a, i })).reverse()
   const ultimo = r.c.abonos[r.c.abonos.length - 1]
   const st = stInfo(r.st, r.c.kind)
   const estado: [string, string][] = [
@@ -102,13 +104,19 @@ export function CarteraDetailTab({ r, goPlan, goAbono }: { r: CarRow; goPlan: ()
       )}
       <div className="rounded-md border border-linen bg-white text-[13px]">
         <div className="px-3 pt-2.5 pb-1 text-[11px] uppercase tracking-[0.22em] text-char">Historial de abonos</div>
-        {abonos.length ? abonos.map((a, ix) => (
-          <div key={a.id ?? ix} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-line px-3 py-1.5">
+        {abonos.length ? abonos.map(({ a, i }) => (
+          <div key={a.id ?? i} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 border-t border-line px-3 py-1.5">
             <div className="min-w-0">
               <div className="text-ink">{fd(a.date)} · {a.label}</div>
               <div className="truncate text-xs text-taupe">{(a.ajuste === 'nota_credito' ? 'No entra dinero · rebaja de la venta' : a.ajuste ? 'No entra dinero · gasto' : a.met || 'Sin medio de pago') + (a.alloc?.length ? ' · ' + a.alloc.map(x => 'cuota ' + x.n).join(', ') : '')}</div>
             </div>
             <span className="font-semibold text-ink tabular">{cop(a.val)}</span>
+            {tieneRemision(a)
+              ? <Button size="sm" variant="ghost" title="Remisión del abono para enviar por WhatsApp" aria-label={'Remisión del abono de ' + cop(a.val) + ' del ' + fd(a.date)}
+                  onClick={() => ui.openModal({ type: 'reciboAbono', cid: r.c.id, idx: i })}>
+                  <IconReceipt size={15} /><span className="hidden sm:inline">Remisión</span>
+                </Button>
+              : <span />}
           </div>
         )) : <p className="border-t border-line px-3 py-2 text-taupe">Todavía no hay abonos.</p>}
       </div>
