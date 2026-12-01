@@ -30,7 +30,6 @@ export function CompraDrawer({ compra, due: dueInicial, onClose }: { compra?: Co
   const { data, run, toast, sync } = useApp()
   const editando = !!compra
   const [supplier, setSupplier] = useState(compra?.supplier ?? '')
-  const [invoice, setInvoice] = useState(compra?.invoice ?? '')
   const [date, setDate] = useState(compra?.date ?? today())
   const [pay, setPay] = useState<PayMode>(compra?.pay ?? 'contado')
   const [cuenta, setCuenta] = useState(compra?.cuenta || 'Caja')
@@ -69,7 +68,6 @@ export function CompraDrawer({ compra, due: dueInicial, onClose }: { compra?: Co
 
   const submit = async () => {
     if (!supplier.trim()) return toast('Escribe el proveedor')
-    if (!invoice.trim()) return toast('Escribe el número de factura')
     const llenas = lineas.filter(l => l.name.trim())
     if (!llenas.length) return toast('Agrega al menos un producto')
     for (const l of llenas) {
@@ -79,7 +77,7 @@ export function CompraDrawer({ compra, due: dueInicial, onClose }: { compra?: Co
     }
     if (repetidos) return toast('Hay un producto repetido: súmalo en una sola línea')
     const cmd: CompraCommand = {
-      supplierId: sup?.id ?? null, supplier: supplier.trim(), invoice: invoice.trim(), date, pay, cuenta,
+      supplierId: sup?.id ?? null, supplier: supplier.trim(), invoice: compra?.invoice, date, pay, cuenta,
       due: pay === 'credito' ? due : undefined, note: note.trim(),
       lines: llenas.map(l => ({ productId: l.productId, name: l.name.trim(), qty: num(l.qty), cost: num(l.cost), price: num(l.price), priceCredit: num(l.priceCredit) })),
     }
@@ -105,7 +103,9 @@ export function CompraDrawer({ compra, due: dueInicial, onClose }: { compra?: Co
         <Field label={<>Proveedor {supplier.trim() && !sup && <span className="normal-case tracking-normal text-warn">· nuevo</span>}</>}>
           <Combobox options={optProveedores} value={supplier} onChange={setSupplier} placeholder="Buscar o escribir uno nuevo" />
         </Field>
-        <Field label="Número de factura"><Input value={invoice} onChange={e => setInvoice(e.target.value)} placeholder="Ej. FV-1024" /></Field>
+        <Field label="Número de factura">
+          <Input value={compra?.invoice ?? 'Automático (FV-000001…)'} readOnly disabled className="bg-mist! text-taupe!" title="Se asigna solo al guardar, en orden consecutivo" />
+        </Field>
         <Field label="Fecha"><Input type="date" value={date} max={today()} onChange={e => setDate(e.target.value)} /></Field>
         <div className="flex flex-col gap-1.5">
           <Label>Forma de pago</Label>

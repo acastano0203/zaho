@@ -16,6 +16,7 @@ import { importarInventario, leerTexto, PLANTILLA_INVENTARIO, revisarInventario,
 import { CONCEPTOS, FRECUENCIAS, importarCartera, MAX_CUOTAS, PLANTILLA_CARTERA, primeraCuota, revisarCartera, type ConceptoCartera, type FilaCartera, type ResultadoCartera } from '../features/apertura/services/importarCartera'
 import { EncabezadoFila, estiloFila, RevisionLista } from '../features/apertura/components/RevisionLista'
 import { DineroInicial } from '../features/apertura/components/DineroInicial'
+import { CarteraInicialExtra } from '../features/apertura/components/CarteraInicialExtra'
 import { planPreview } from '../../domain/rules/finance'
 import type { Freq } from '../../domain/entities'
 import type { AperturaCommand } from '../../application/ports/contable'
@@ -51,12 +52,13 @@ export default function AperturaPage() {
   if (data.apertura) {
     return (
       <>
-        <PageHeader title="Saldos iniciales" sub={'Cargados el ' + fl(data.apertura.fecha) + ' · no se pueden volver a cargar (el administrador puede corregir el dinero inicial)'} />
+        <PageHeader title="Saldos iniciales" sub={'Cargados el ' + fl(data.apertura.fecha) + ' · no se pueden volver a cargar (el administrador puede corregir el dinero inicial y agregar cartera que faltó)'} />
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           <Stat label="Fecha de apertura" value={fl(data.apertura.fecha)} />
           <Stat label="Patrimonio inicial" value={cop(data.apertura.patrimonio)} sub="activos − pasivos al abrir" />
         </div>
         <DineroInicial />
+        <CarteraInicialExtra />
         <Box className="mt-4">
           <span className="text-[13px] text-taupe">
             Desde aquí la app se mueve sola: las <b>compras</b> suben el inventario y sacan dinero (o crean una cuenta por pagar),

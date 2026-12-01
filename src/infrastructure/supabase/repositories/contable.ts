@@ -5,6 +5,12 @@ import { cuotasToJson } from '../mappers'
 
 const n = (v: unknown) => Number(v ?? 0)
 
+/** Deudas de cartera inicial en el formato de cargar_saldos_iniciales / agregar_cartera_inicial */
+const carteraJson = (cartera: AperturaCommand['cartera']) => cartera.map(x => ({
+  cliente_id: x.clientId, cliente_nombre: x.client.trim(), telefono: x.phone, valor: x.val, concepto: x.concepto ?? 'mercancia',
+  plan: x.plan ? { frecuencia: x.plan.freq, cuotas: cuotasToJson(x.plan.cuotas) } : null,
+}))
+
 interface CompraRow {
   id: string; codigo: string; fecha: string; proveedor_id: string; numero_factura: string; forma_pago: 'contado' | 'credito'
   total: number | string; nota: string | null
@@ -45,10 +51,7 @@ export class SupabaseContable implements ContableRepository {
           nombre: i.name.trim(), cantidad: i.qty, costo: i.cost, precio_contado: i.price, precio_credito: i.priceCredit,
           codigo: i.code?.trim() || null, categoria: i.cat?.trim() || null, talla: i.size?.trim() || null, stock_minimo: i.min ?? null,
         })),
-        cartera: c.cartera.map(x => ({
-          cliente_id: x.clientId, cliente_nombre: x.client.trim(), telefono: x.phone, valor: x.val, concepto: x.concepto ?? 'mercancia',
-          plan: x.plan ? { frecuencia: x.plan.freq, cuotas: cuotasToJson(x.plan.cuotas) } : null,
-        })),
+        cartera: carteraJson(c.cartera),
         pagar: c.pagar.map(x => ({ proveedor_id: x.supplierId, proveedor_nombre: x.supplier.trim(), valor: x.val })),
       },
     })) as { patrimonio: number }
@@ -57,6 +60,11 @@ export class SupabaseContable implements ContableRepository {
   async ajustarSaldosIniciales(cuentas: { cuenta: string; val: number }[], motivo: string) {
     const lista = await Promise.all(cuentas.map(async x => ({ cuenta_id: await this.cuentaId(x.cuenta), valor: x.val })))
     return unwrap(await supabase().rpc('ajustar_saldos_iniciales', { p: { motivo: motivo.trim(), cuentas: lista } })) as { patrimonio: number; cambios: number }
+  }
+
+  async agregarCarteraInicial(cartera: AperturaCommand['cartera'], motivo: string) {
+    return unwrap(await supabase().rpc('agregar_cartera_inicial', { p: { motivo: motivo.trim(), cartera: carteraJson(cartera) } })) as
+      { patrimonio: number; agregadas: number; valor: number }
   }
 
   async compras(): Promise<Compra[]> {
@@ -92,7 +100,7 @@ export class SupabaseContable implements ContableRepository {
   /** Cuerpo de registrar_compra / editar_compra */
   private async compraPayload(c: CompraCommand) {
     return {
-      proveedor_id: c.supplierId, proveedor_nombre: c.supplier.trim(), numero_factura: c.invoice.trim(), fecha: c.date,
+      proveedor_id: c.supplierId, proveedor_nombre: c.supplier.trim(), numero_factura: c.invoice?.trim() || null, fecha: c.date,
       forma_pago: c.pay, cuenta_dinero_id: c.pay === 'contado' ? await this.cuentaId(c.cuenta) : null,
       fecha_vencimiento: c.pay === 'credito' ? c.due || null : null, nota: c.note || null,
       items: c.lines.map(l => ({
@@ -104,8 +112,8 @@ export class SupabaseContable implements ContableRepository {
 
   async registrarCompra(c: CompraCommand) {
     const id = unwrap(await supabase().rpc('registrar_compra', { p: await this.compraPayload(c) })) as string
-    const r = unwrap(await supabase().from('compras').select('codigo').eq('id', id).single()) as { codigo: string }
-    return r.codigo
+    const r = unwrap(await supabase().from('compras').select('codigo, numero_factura').eq('id', id).single()) as { codigo: string; numero_factura: string }
+    return r.codigo + ' · factura ' + r.numero_factura
   }
 
   async editarCompra(id: string, c: CompraCommand) {
