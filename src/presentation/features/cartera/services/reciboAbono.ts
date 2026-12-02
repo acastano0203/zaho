@@ -21,6 +21,8 @@ export interface ReciboAbono {
   saldoDespues: number
   /** Es el abono más reciente: el estado de la cuenta es justo el que dejó este abono */
   esUltimo: boolean
+  /** Es la remisión más reciente de la cuenta (la que hay que enviar) */
+  ultima: boolean
 }
 
 const ajusteLabel = { descuento: 'Descuento', incobrable: 'Deuda incobrable', nota_credito: 'Nota crédito' } as const
@@ -34,6 +36,12 @@ export const tieneRemision = (a: Abono) => !a.ajuste
 const baseCuenta = (r: CarRow) =>
   r.c.saleId || (r.c.kind === 'prestamo' ? 'PR' : 'CM') + '-' + r.c.id.replace(/[^A-Za-z0-9]/g, '').slice(-5).toUpperCase()
 
+/** Posición del último abono que genera remisión (-1 si no hay) */
+export function ultimaRemisionIdx(r: CarRow) {
+  for (let i = r.c.abonos.length - 1; i >= 0; i--) if (tieneRemision(r.c.abonos[i])) return i
+  return -1
+}
+
 export function reciboDe(r: CarRow, idx: number): ReciboAbono | null {
   const abono = r.c.abonos[idx]
   if (!abono || !tieneRemision(abono)) return null
@@ -42,7 +50,7 @@ export function reciboDe(r: CarRow, idx: number): ReciboAbono | null {
   const esUltimo = idx === r.c.abonos.length - 1
   // El último abono usa el saldo calculado de la cuenta (incluye recargos y ajustes al día de hoy)
   const saldoDespues = esUltimo ? r.saldo : Math.max(r.total - acum, 0)
-  return { numero: 'RA-' + baseCuenta(r) + '-' + pad(n), abono, idx, saldoAntes: saldoDespues + abono.val, saldoDespues, esUltimo }
+  return { numero: 'RA-' + baseCuenta(r) + '-' + pad(n), abono, idx, saldoAntes: saldoDespues + abono.val, saldoDespues, esUltimo, ultima: idx === ultimaRemisionIdx(r) }
 }
 
 /**
@@ -51,7 +59,7 @@ export function reciboDe(r: CarRow, idx: number): ReciboAbono | null {
  */
 export function estadoCuentaDe(r: CarRow): ReciboAbono {
   const ultimo = r.c.abonos[r.c.abonos.length - 1]
-  return { numero: 'EC-' + baseCuenta(r), idx: -1, saldoAntes: r.saldo + (ultimo?.val ?? 0), saldoDespues: r.saldo, esUltimo: true }
+  return { numero: 'EC-' + baseCuenta(r), idx: -1, saldoAntes: r.saldo + (ultimo?.val ?? 0), saldoDespues: r.saldo, esUltimo: true, ultima: true }
 }
 
 const cuotasPendientes = (r: CarRow) => r.cu.filter(q => q.paid < q.amount).length

@@ -5,9 +5,11 @@ import { Modal } from '../../../components/ui/Modal'
 import { Button, ButtonLink } from '../../../components/ui/Button'
 import { Box, Row } from '../../../components/ui/Display'
 import { Field, Input, TextArea } from '../../../components/ui/Field'
-import { IconDownload, WaIcon } from '../../../components/ui/Icons'
+import { WaIcon } from '../../../components/ui/Icons'
+import { PdfCard } from '../../../components/ui/PdfCard'
 import { downloadBlob } from '../../../lib/download'
 import { cop, phone, waLink } from '../../../../shared/lib/format'
+import { fd } from '../../../../shared/lib/dates'
 import { saleTotal } from '../../../../domain/rules/finance'
 import { buildInvoicePdf, invoiceFileName, invoiceMessage } from '../services/invoicePdf'
 
@@ -53,7 +55,7 @@ export function InvoiceModal({ id }: { id: string }) {
 
   const digits = tel.replace(/\D/g, '')
   const telOk = digits.length >= 10
-  const download = () => { if (blob) downloadBlob(invoiceFileName(s), blob) }
+  const download = () => { if (blob) { downloadBlob(invoiceFileName(s), blob); toast('Factura ' + s.id + ' descargada') } }
 
   /**
    * Envía el PDF adjunto con el menú de compartir del dispositivo (se elige WhatsApp y el chat del cliente).
@@ -83,7 +85,10 @@ export function InvoiceModal({ id }: { id: string }) {
         <Row label="Tipo de venta" value={s.pay === 'credito' ? 'Crédito' : 'Contado · ' + (s.met || 'Caja')} />
         {s.pay === 'credito' && r && <><Row label="Abonado" value={cop(r.paid)} /><Row label="Saldo pendiente" value={cop(r.saldo)} /></>}
       </Box>
-      {err && <Box warn><span className="text-[13px] text-ink">No se pudo generar el PDF: {err}</span></Box>}
+      <PdfCard title={'Factura ' + s.id} sub={fd(s.date) + ' · ' + cop(r?.total ?? saleTotal(s)) + (s.pay === 'credito' && r ? ' · saldo ' + cop(r.saldo) : '')}
+        fileName={invoiceFileName(s)} blob={blob} error={err} onDownload={download} />
+
+      <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.22em] text-stone"><span className="h-px flex-1 bg-linen" />Enviar al cliente<span className="h-px flex-1 bg-linen" /></div>
 
       <Field label="WhatsApp del cliente"><Input inputMode="tel" placeholder="300 123 4567" value={tel} onChange={e => setTel(e.target.value)} /></Field>
       {!telOk && <span className="-mt-2 text-xs text-bad">Escribe un número de celular de 10 dígitos para enviarle la factura.</span>}
@@ -105,8 +110,7 @@ export function InvoiceModal({ id }: { id: string }) {
             ? <ButtonLink variant="dark" size="lg" className="sm:col-span-2" href={waLink(digits.slice(-10), text)} onClick={sendWa}><WaIcon size={16} />Enviar por WhatsApp</ButtonLink>
             : <Button variant="dark" size="lg" className="sm:col-span-2" disabled><WaIcon size={16} />Enviar por WhatsApp</Button>}
         {canShareFile && telOk && blob && <ButtonLink href={waLink(digits.slice(-10), text)} onClick={sendWa}>Abrir chat y descargar</ButtonLink>}
-        <Button className={canShareFile && telOk && blob ? '' : 'sm:col-span-2'} onClick={download} disabled={!blob}><IconDownload size={16} />{blob ? 'Descargar PDF' : 'Generando…'}</Button>
-        <Button variant="ghost" className="sm:col-span-2" onClick={ui.closeModal}>Cerrar</Button>
+        <Button variant="ghost" className={canShareFile && telOk && blob ? '' : 'sm:col-span-2'} onClick={ui.closeModal}>Cerrar</Button>
       </div>
     </Modal>
   )

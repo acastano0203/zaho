@@ -5,12 +5,14 @@ import { Modal } from '../../../components/ui/Modal'
 import { Button, ButtonLink } from '../../../components/ui/Button'
 import { Box, Row } from '../../../components/ui/Display'
 import { Field, Input, TextArea } from '../../../components/ui/Field'
-import { IconDownload, WaIcon } from '../../../components/ui/Icons'
+import { WaIcon } from '../../../components/ui/Icons'
+import { PdfCard } from '../../../components/ui/PdfCard'
+import { RemisionTag } from './RemisionTag'
 import { downloadBlob } from '../../../lib/download'
 import { fl } from '../../../../shared/lib/dates'
 import { cop, phone, waLink } from '../../../../shared/lib/format'
 import { useCarteraActions } from '../hooks/useCartera'
-import { buildReciboPdf, estadoCuentaDe, reciboDe, reciboFileName, reciboMessage } from '../services/reciboAbono'
+import { buildReciboPdf, estadoCuentaDe, reciboDe, reciboFileName, reciboMessage, ultimaRemisionIdx } from '../services/reciboAbono'
 
 /**
  * Remisión de un abono: el comprobante en PDF y un mensaje con el estado en que queda la cuenta,
@@ -56,7 +58,7 @@ export function ReciboAbonoModal({ cid, idx }: { cid: string; idx?: number }) {
 
   const digits = tel.replace(/\D/g, '')
   const telOk = digits.length >= 10
-  const download = () => { if (blob) downloadBlob(reciboFileName(r, rc), blob) }
+  const download = () => { if (blob) { downloadBlob(reciboFileName(r, rc), blob); toast((rc.abono ? 'Remisión ' : 'Estado de cuenta ') + rc.numero + ' descargada') } }
   /** Deja constancia en el seguimiento de la cuenta (una vez por apertura del modal) */
   const registrar = () => {
     if (enviado) return
@@ -104,7 +106,18 @@ export function ReciboAbonoModal({ cid, idx }: { cid: string; idx?: number }) {
         {r.next && <Row label="Próxima cuota" value={cop(r.next.amount - r.next.paid) + ' · ' + fl(r.next.due)} />}
         {r.saldo <= 0 && <Row label="Estado" value="Cuenta saldada" />}
       </Box>
-      {err && <Box warn><span className="text-[13px] text-ink">No se pudo generar el PDF: {err}</span></Box>}
+      <PdfCard title={(rc.abono ? 'Remisión ' : 'Estado de cuenta ') + rc.numero}
+        tag={<RemisionTag ultima={rc.ultima} estado={!rc.abono} />}
+        sub={rc.abono ? fl(rc.abono.date) + ' · abono ' + cop(rc.abono.val) + ' · saldo ' + cop(rc.saldoDespues) : 'Al día de hoy · saldo ' + cop(r.saldo)}
+        fileName={reciboFileName(r, rc)} blob={blob} error={err} onDownload={download} />
+      {rc.abono && !rc.ultima && (
+        <Box warn className="!flex-row items-center justify-between gap-3 !py-2.5">
+          <span className="text-[13px] text-ink">Esta es una remisión anterior. La más reciente refleja el último estado de la cuenta.</span>
+          <Button size="sm" onClick={() => ui.openModal({ type: 'reciboAbono', cid, idx: ultimaRemisionIdx(r) })}>Ver la última</Button>
+        </Box>
+      )}
+
+      <div className="flex items-center gap-3 text-[11px] uppercase tracking-[0.22em] text-stone"><span className="h-px flex-1 bg-linen" />Enviar al cliente<span className="h-px flex-1 bg-linen" /></div>
 
       <Field label="WhatsApp del cliente"><Input inputMode="tel" placeholder="300 123 4567" value={tel} onChange={e => setTel(e.target.value)} /></Field>
       {!telOk && <span className="-mt-2 text-xs text-bad">Escribe un número de celular de 10 dígitos para enviarle la remisión.</span>}
@@ -125,8 +138,7 @@ export function ReciboAbonoModal({ cid, idx }: { cid: string; idx?: number }) {
             ? <ButtonLink variant="dark" size="lg" className="sm:col-span-2" href={waLink(digits.slice(-10), text)} onClick={sendWa}><WaIcon size={16} />Enviar por WhatsApp</ButtonLink>
             : <Button variant="dark" size="lg" className="sm:col-span-2" disabled><WaIcon size={16} />Enviar por WhatsApp</Button>}
         {canShareFile && telOk && blob && <ButtonLink href={waLink(digits.slice(-10), text)} onClick={sendWa}>Abrir chat y descargar</ButtonLink>}
-        <Button className={canShareFile && telOk && blob ? '' : 'sm:col-span-2'} onClick={download} disabled={!blob}><IconDownload size={16} />{blob ? 'Descargar PDF' : 'Generando…'}</Button>
-        <Button variant="ghost" className="sm:col-span-2" onClick={ui.closeModal}>Cerrar</Button>
+        <Button variant="ghost" className={canShareFile && telOk && blob ? '' : 'sm:col-span-2'} onClick={ui.closeModal}>Cerrar</Button>
       </div>
     </Modal>
   )

@@ -5,7 +5,10 @@ import { Drawer } from '../../../components/ui/Drawer'
 import { Button } from '../../../components/ui/Button'
 import { Box, Card, Dot, Pill, Progress, Row, Stat } from '../../../components/ui/Display'
 import { Label } from '../../../components/ui/Field'
-import { IconReceipt, WaIcon } from '../../../components/ui/Icons'
+import { IconDownload, WaIcon } from '../../../components/ui/Icons'
+import { Spinner } from '../../../components/ui/PdfCard'
+import { usePdfDownload } from '../../../lib/usePdfDownload'
+import { buildInvoicePdf, invoiceFileName } from '../services/invoicePdf'
 import { C, QST } from '../../../../shared/lib/constants'
 import { fd, fl, wd } from '../../../../shared/lib/dates'
 import { cap, cop, phone } from '../../../../shared/lib/format'
@@ -18,6 +21,7 @@ export function SaleDetailDrawer({ id }: { id: string }) {
   const ui = useUI()
   const { can } = useSession()
   const { remove } = useSaleActions()
+  const pdf = usePdfDownload()
   const s = data.sales.find(x => x.id === id)
   if (!s) return null
   const r = carRows.find(x => x.c.saleId === s.id)
@@ -124,7 +128,10 @@ export function SaleDetailDrawer({ id }: { id: string }) {
       {credit && !r && <span className="text-xs text-taupe">Esta venta a crédito no tiene cuenta en Cartera.</span>}
 
       <div className="flex flex-wrap gap-2">
-        <Button variant="dark" onClick={() => ui.openModal({ type: 'invoice', id: s.id })}><IconReceipt size={16} />Factura PDF<WaIcon size={14} /></Button>
+        <Button variant="dark" disabled={!!pdf.busy} onClick={() => pdf.download(s.id, () => buildInvoicePdf(data, s, r), invoiceFileName(s), 'Factura ' + s.id)}>
+          {pdf.busy ? <Spinner /> : <IconDownload size={16} />}Descargar factura
+        </Button>
+        <Button onClick={() => ui.openModal({ type: 'invoice', id: s.id })}><WaIcon size={14} />Enviar factura</Button>
         {can('ventas.editar') && s.items.some(i => i.qty > lineCredited(s, i.lineId).qty || i.qty * i.price > lineCredited(s, i.lineId).val) && <Button onClick={() => ui.openModal({ type: 'notaCredito', id: s.id })}>Nota crédito</Button>}
         <Button variant="danger" onClick={() => ui.openModal({ type: 'confirm', title: '¿Seguro que quieres anular la venta ' + s.id + '?', cta: 'Sí, anular venta', cancel: 'No, volver',
           message: 'Venta a ' + (s.client || 'Cliente mostrador') + ' por ' + cop(tot) + '. Se devuelven ' + units + (units === 1 ? ' unidad' : ' unidades') + ' al inventario' + (credit ? ' y se borra su cuenta en Cartera con sus abonos' : ' y sale el dinero que había entrado') + '. No se puede deshacer.',

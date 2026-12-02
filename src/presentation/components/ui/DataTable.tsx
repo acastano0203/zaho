@@ -1,7 +1,8 @@
-import type { KeyboardEvent, ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { Cell } from '../../../shared/lib/xlsx'
 import { nodeText, type ExportData } from '../../lib/exportTable'
 import { ExportButtons } from './ExportButtons'
+import { PAGE_SIZES, Pagination } from './Pagination'
 
 export interface Column<T> {
   key: string
@@ -41,6 +42,8 @@ interface Props<T> {
     canSelect?: (row: T) => boolean
     label?: (row: T) => string
   }
+  /** Filas por página (10 por defecto; 0 = sin paginación). Exportar y "seleccionar todas" usan todas las filas. */
+  pageSize?: number
 }
 
 function Check({ checked, indeterminate, disabled, onChange, label }: { checked: boolean; indeterminate?: boolean; disabled?: boolean; onChange: () => void; label: string }) {
@@ -66,10 +69,29 @@ function tableData<T>(columns: Column<T>[], rows: T[]): ExportData {
   }
 }
 
-export function DataTable<T>({ columns, rows, rowKey, actions, actionsWidth = '150px', minWidth = 800, onRowOpen, selection, exportar }: Props<T>) {
+export function DataTable<T>({ columns, rows: allRows, rowKey, actions, actionsWidth = '150px', minWidth = 800, onRowOpen, selection, exportar, pageSize = PAGE_SIZES[0] }: Props<T>) {
+  const [size, setSize] = useState(pageSize)
+  const top = useRef<HTMLDivElement>(null)
+  const [page, setPage] = useState(0)
+  const total = allRows.length
+  const pages = size ? Math.max(1, Math.ceil(total / size)) : 1
+  // Cambió la lista (filtro, búsqueda, registro nuevo): volver a la primera página
+  useEffect(() => { setPage(0) }, [total])
+  const cur = Math.min(page, pages - 1)
+  const rows = size ? allRows.slice(cur * size, (cur + 1) * size) : allRows
+  const paginar = size > 0 && total > PAGE_SIZES[0]
+  const goPage = (n: number) => {
+    setPage(n)
+    // Si el inicio de la tabla quedó arriba de la pantalla, volver a él
+    const el = top.current
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+  const pager = (variant: 'footer' | 'bar') => paginar && (
+    <Pagination variant={variant} page={cur} pages={pages} size={size} total={total} onPage={goPage} onSize={n => { setSize(n); setPage(0) }} />
+  )
   // Acciones: al menos `actionsWidth`, y crece si los botones no caben (así no se salen del fondo de la fila)
   const tracks = (selection ? ['28px'] : []).concat(columns.map(c => c.width), actions ? ['minmax(' + actionsWidth + ', max-content)'] : []).join(' ')
-  const selectable = selection ? rows.filter(r => selection.canSelect?.(r) ?? true).map(rowKey) : []
+  const selectable = selection ? allRows.filter(r => selection.canSelect?.(r) ?? true).map(rowKey) : []
   const nSel = selectable.filter(k => selection?.selected.has(k)).length
   const toggle = (k: string) => {
     if (!selection) return
@@ -94,13 +116,15 @@ export function DataTable<T>({ columns, rows, rowKey, actions, actionsWidth = '1
 
   return (
     <>
-      {exportar && rows.length > 0 && (
+      {exportar && total > 0 && (
         <div className="mb-2 flex justify-end">
-          <ExportButtons title={exportar.title} data={exportar.data ?? (() => tableData(columns, rows))} />
+          <ExportButtons title={exportar.title} data={exportar.data ?? (() => tableData(columns, allRows))} />
         </div>
       )}
+      <div ref={top} className="scroll-mt-4" />
       {/* Escritorio y tablet */}
-      <div className="hidden overflow-x-auto rounded-md border border-linen bg-white md:block">
+      <div className="hidden overflow-hidden rounded-md border border-linen bg-white md:block">
+      <div className="overflow-x-auto">
         {/* Una sola grilla para toda la tabla; cada fila usa subgrid, así todas comparten el ancho de columnas */}
         <div className="grid gap-x-3.5" style={{ minWidth, gridTemplateColumns: tracks }}>
           <div className="col-span-full grid min-h-10 grid-cols-subgrid items-center border-b border-linen bg-paper px-3.5">
@@ -129,6 +153,8 @@ export function DataTable<T>({ columns, rows, rowKey, actions, actionsWidth = '1
           ))}
         </div>
       </div>
+      {pager('footer')}
+      </div>
 
       {/* Móvil */}
       <div className="flex flex-col gap-2.5 md:hidden">
@@ -153,6 +179,7 @@ export function DataTable<T>({ columns, rows, rowKey, actions, actionsWidth = '1
           </div>
         ))}
       </div>
+      <div className="md:hidden">{pager('bar')}</div>
     </>
   )
 }
