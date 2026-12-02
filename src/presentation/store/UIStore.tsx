@@ -15,7 +15,7 @@ export type DrawerState =
 
 export type ModalState =
   | { type: 'wa'; cid: string; tpl?: TemplateKey }
-  | { type: 'reciboAbono'; cid: string; idx: number }
+  | { type: 'reciboAbono'; cid: string; /** Sin idx: estado de cuenta con el último estado de la cuenta */ idx?: number }
   | { type: 'invoice'; id: string }
   | { type: 'notaCredito'; id: string }
   | { type: 'order'; sup?: string; firstPid?: string }

@@ -2,7 +2,7 @@ import { useUI } from '../../../store/UIStore'
 import { DataTable, type Column } from '../../../components/ui/DataTable'
 import { Button } from '../../../components/ui/Button'
 import { Pill, Progress } from '../../../components/ui/Display'
-import { WaIcon } from '../../../components/ui/Icons'
+import { IconDoc, IconReceipt, WaIcon } from '../../../components/ui/Icons'
 import { RowActions } from '../../../components/ui/RowActions'
 import { fd } from '../../../../shared/lib/dates'
 import { cop } from '../../../../shared/lib/format'
@@ -31,7 +31,7 @@ export function CarteraTable({ rows, selected, onSelect }: { rows: CarRow[]; sel
     { key: 'last', header: 'Último seguimiento', width: 'minmax(160px,1fr)', render: r => <span className="text-taupe" title={lastFollowUp(r)}>{lastFollowUp(r)}</span> },
   ]
   return (
-    <DataTable exportar={{ title: 'Cartera' }} columns={columns} rows={rows} rowKey={r => r.c.id} minWidth={1490} actionsWidth="370px"
+    <DataTable exportar={{ title: 'Cartera' }} columns={columns} rows={rows} rowKey={r => r.c.id} minWidth={1490} actionsWidth="450px"
       onRowOpen={r => open(r, 'detalle')}
       selection={selected && onSelect ? { selected, onChange: onSelect, canSelect: admiteRecargo, label: r => r.c.client } : undefined}
       actions={r => (
@@ -40,6 +40,16 @@ export function CarteraTable({ rows, selected, onSelect }: { rows: CarRow[]; sel
           <Button size="sm" onClick={() => open(r, 'seg')}>Seguimiento</Button>
           {r.saldo > 0 && <Button size="sm" onClick={() => open(r, 'abono')}>Abonar</Button>}
           <Button size="sm" onClick={() => ui.openModal({ type: 'wa', cid: r.c.id })}><WaIcon />{waLabel(r)}</Button>
+          <Button size="sm" variant="ghost" className="md:w-8 md:px-0" title="Estado de cuenta (remisión con el último estado)" aria-label={'Estado de cuenta de ' + r.c.client}
+            onClick={() => ui.openModal({ type: 'reciboAbono', cid: r.c.id })}>
+            <IconReceipt size={15} /><span className="md:hidden">Estado de cuenta</span>
+          </Button>
+          {r.sale && (
+            <Button size="sm" variant="ghost" className="md:w-8 md:px-0" title="Factura de la venta" aria-label={'Factura de ' + r.c.client}
+              onClick={() => ui.openModal({ type: 'invoice', id: r.sale!.id })}>
+              <IconDoc size={15} /><span className="md:hidden">Factura</span>
+            </Button>
+          )}
         </RowActions>
       )} />
   )

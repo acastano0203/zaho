@@ -8,7 +8,7 @@ import { daysLabel, stInfo } from '../../../../domain/rules/finance'
 import { cop, phone } from '../../../../shared/lib/format'
 import { comName } from '../../../lib/selectors'
 import { useSession } from '../../../store/SessionStore'
-import { IconReceipt, IconTrash } from '../../../components/ui/Icons'
+import { IconDoc, IconReceipt, IconTrash } from '../../../components/ui/Icons'
 import { tieneRemision } from '../services/reciboAbono'
 import { useCarteraActions } from '../hooks/useCartera'
 import type { CarRow, CuotaCalc } from '../../../../domain/entities'
@@ -142,6 +142,8 @@ export function CarteraDetailTab({ r, goPlan, goAbono }: { r: CarRow; goPlan: ()
       )}
       <div className="flex flex-wrap gap-2">
         {r.sale && <Button onClick={() => ui.openDrawer({ type: 'saleDetail', id: r.sale!.id })}>Ver venta</Button>}
+        {r.sale && <Button onClick={() => ui.openModal({ type: 'invoice', id: r.sale!.id })}><IconDoc size={15} />Factura</Button>}
+        <Button title="Remisión con el último estado de la cuenta: saldo, abonos y cuotas pendientes" onClick={() => ui.openModal({ type: 'reciboAbono', cid: r.c.id })}><IconReceipt size={15} />Estado de cuenta</Button>
         <Button onClick={goPlan}>Ver plan de pagos</Button>
         {r.st === 'ven' && r.saldo > 0 && can('cartera.editar') && (
           <Button onClick={() => ui.openModal({ type: 'recargo', cids: [r.c.id] })}>Recargo por mora</Button>

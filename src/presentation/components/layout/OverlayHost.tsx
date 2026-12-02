@@ -51,7 +51,7 @@ export function OverlayHost() {
       {m?.type === 'invoice' && <InvoiceModal key={mk} id={m.id} />}
       {m?.type === 'notaCredito' && <NotaCreditoModal key={mk} id={m.id} />}
       {m?.type === 'wa' && <WhatsAppModal key={mk} cid={m.cid} tpl={m.tpl} />}
-      {m?.type === 'reciboAbono' && <ReciboAbonoModal key={mk + m.idx} cid={m.cid} idx={m.idx} />}
+      {m?.type === 'reciboAbono' && <ReciboAbonoModal key={mk + (m.idx ?? 'ec')} cid={m.cid} idx={m.idx} />}
       {m?.type === 'order' && <OrderModal key={mk} sup={m.sup} firstPid={m.firstPid} />}
       {m?.type === 'product' && <ProductModal key={mk} id={m.id} onCreated={m.onCreated} />}
       {m?.type === 'adjust' && <AdjustModal key={mk} pid={m.pid} />}

@@ -7,7 +7,7 @@ import { Card, Empty, Pill, Row, Stat } from '../components/ui/Display'
 import { Drawer } from '../components/ui/Drawer'
 import { Segmented } from '../components/ui/Segmented'
 import { DataTable, type Column } from '../components/ui/DataTable'
-import { IconPlus } from '../components/ui/Icons'
+import { IconDownload, IconPlus } from '../components/ui/Icons'
 import { C } from '../../shared/lib/constants'
 import { fd, fl } from '../../shared/lib/dates'
 import { cop } from '../../shared/lib/format'
@@ -15,12 +15,14 @@ import type { Compra, CuentaPagar } from '../../domain/entities/contable'
 import { useRemote } from '../features/contable/hooks/useRemote'
 import { CompraDrawer } from '../features/compras/components/CompraDrawer'
 import { PagoProveedorModal } from '../features/compras/components/PagoProveedorModal'
+import { buildCompraPdf, compraFileName } from '../features/compras/services/compraPdf'
+import { downloadBlob } from '../lib/download'
 
 const ESTADO: Record<CuentaPagar['estado'], [string, string]> = { pendiente: ['Pendiente', C.warn], vencida: ['Vencida', C.bad], pagada: ['Pagada', C.ok] }
 
 /** Compras (facturas de proveedores), cuentas por pagar y pagos a proveedores */
 export default function ComprasPage() {
-  const { data } = useApp()
+  const { data, toast } = useApp()
   const { can } = useSession()
   const [view, setView] = useState<'facturas' | 'pagar'>('facturas')
   const [nueva, setNueva] = useState(false)
@@ -36,6 +38,24 @@ export default function ComprasPage() {
   const deudas = cuentas.value ?? []
   const pendientes = deudas.filter(d => d.saldo > 0)
   const sinApertura = data.apertura === null
+  const [generando, setGenerando] = useState<string | null>(null)
+  /** Descarga la factura de compra en PDF, con el estado de su cuenta por pagar si es a crédito */
+  const descargar = async (c: Compra) => {
+    setGenerando(c.id)
+    try {
+      downloadBlob(compraFileName(c), await buildCompraPdf(data, c, deudas.find(d => d.compra === c.codigo)))
+    } catch (e) {
+      toast('No se pudo generar el PDF: ' + String((e as Error)?.message || e))
+    } finally {
+      setGenerando(null)
+    }
+  }
+  const pdfBtn = (c: Compra, label = false) => (
+    <Button size="sm" variant={label ? undefined : 'ghost'} className={label ? '' : 'md:w-8 md:px-0'} disabled={generando === c.id}
+      title="Descargar factura de compra (PDF)" aria-label={'Descargar factura de compra ' + c.codigo} onClick={() => descargar(c)}>
+      <IconDownload size={15} /><span className={label ? '' : 'md:hidden'}>{generando === c.id ? 'Generando…' : 'Factura PDF'}</span>
+    </Button>
+  )
 
   const cCols: Column<Compra>[] = [
     { key: 'date', header: 'Fecha', width: '72px', render: c => <span className="text-taupe">{fd(c.date)}</span>, exportValue: c => c.date },
@@ -75,11 +95,12 @@ export default function ComprasPage() {
       {(compras.loading || cuentas.loading) && (compras.value || cuentas.value) && <p className="mb-2 text-[12px] text-taupe" aria-live="polite">Actualizando…</p>}
 
       {view === 'facturas' && (lista.length
-        ? <DataTable exportar={{ title: 'Compras' }} columns={cCols} rows={lista} rowKey={c => c.id} minWidth={1000} actionsWidth={can('compras.editar') ? '140px' : '70px'} onRowOpen={setDetalle}
+        ? <DataTable exportar={{ title: 'Compras' }} columns={cCols} rows={lista} rowKey={c => c.id} minWidth={1000} actionsWidth={can('compras.editar') ? '180px' : '110px'} onRowOpen={setDetalle}
             actions={c => (
               <div className="flex gap-1.5">
                 <Button size="sm" onClick={() => setDetalle(c)}>Ver</Button>
                 {can('compras.editar') && <Button size="sm" onClick={() => setEditar(c)}>Editar</Button>}
+                {pdfBtn(c)}
               </div>
             )} />
         : !compras.loading && <Empty>Todavía no hay compras. Usa “+ Nueva compra” para registrar la primera factura.</Empty>)}
@@ -92,8 +113,16 @@ export default function ComprasPage() {
             <Stat label="Vencidas" value={deudas.filter(d => d.estado === 'vencida').length} />
           </div>
           {deudas.length
-            ? <DataTable exportar={{ title: 'Cuentas por pagar' }} columns={pCols} rows={deudas} rowKey={d => d.id} minWidth={1000} actionsWidth="90px"
-                actions={d => d.saldo > 0 && can('compras.crear') ? <Button size="sm" variant="dark" onClick={() => setPagar(d)}>Pagar</Button> : null} />
+            ? <DataTable exportar={{ title: 'Cuentas por pagar' }} columns={pCols} rows={deudas} rowKey={d => d.id} minWidth={1000} actionsWidth="130px"
+                actions={d => {
+                  const c = d.compra ? lista.find(x => x.codigo === d.compra) : undefined
+                  return (
+                    <div className="flex gap-1.5">
+                      {d.saldo > 0 && can('compras.crear') && <Button size="sm" variant="dark" onClick={() => setPagar(d)}>Pagar</Button>}
+                      {c && pdfBtn(c)}
+                    </div>
+                  )
+                }} />
             : !cuentas.loading && <Empty>No hay cuentas por pagar. Se crean con las compras a crédito y con los saldos iniciales.</Empty>}
         </>
       )}
@@ -105,7 +134,10 @@ export default function ComprasPage() {
         <Drawer wide kicker={fl(detalle.date) + ' · ' + detalle.codigo} title={detalle.supplier + ' · factura ' + detalle.invoice} onClose={() => setDetalle(null)}>
           <div className="flex flex-wrap items-center gap-2">
             <Pill big color={detalle.pay === 'contado' ? C.ok : C.warn}>{detalle.pay === 'contado' ? 'Contado · pagado con ' + detalle.cuenta : 'Crédito · cuenta por pagar'}</Pill>
-            {can('compras.editar') && <Button size="sm" className="ml-auto" onClick={() => { setEditar(detalle); setDetalle(null) }}>Editar compra</Button>}
+            <span className="ml-auto flex gap-2">
+              {pdfBtn(detalle, true)}
+              {can('compras.editar') && <Button size="sm" onClick={() => { setEditar(detalle); setDetalle(null) }}>Editar compra</Button>}
+            </span>
           </div>
           <div className="rounded-md border border-linen bg-white">
             {detalle.lines.map((l, i) => (

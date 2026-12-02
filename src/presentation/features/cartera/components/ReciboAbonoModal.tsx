@@ -10,19 +10,19 @@ import { downloadBlob } from '../../../lib/download'
 import { fl } from '../../../../shared/lib/dates'
 import { cop, phone, waLink } from '../../../../shared/lib/format'
 import { useCarteraActions } from '../hooks/useCartera'
-import { buildReciboPdf, reciboDe, reciboFileName, reciboMessage } from '../services/reciboAbono'
+import { buildReciboPdf, estadoCuentaDe, reciboDe, reciboFileName, reciboMessage } from '../services/reciboAbono'
 
 /**
  * Remisión de un abono: el comprobante en PDF y un mensaje con el estado en que queda la cuenta,
  * listos para enviar al cliente por WhatsApp. Se abre solo al registrar un abono
  * y también desde el historial de abonos para reenviar cualquiera.
  */
-export function ReciboAbonoModal({ cid, idx }: { cid: string; idx: number }) {
+export function ReciboAbonoModal({ cid, idx }: { cid: string; idx?: number }) {
   const { data, carRows, toast } = useApp()
   const ui = useUI()
   const { log } = useCarteraActions()
   const r = carRows.find(x => x.c.id === cid)
-  const rc = r ? reciboDe(r, idx) : null
+  const rc = r ? (idx === undefined ? estadoCuentaDe(r) : reciboDe(r, idx)) : null
   const cli = r?.c.clientId ? data.clientes.find(c => c.id === r.c.clientId) : undefined
   const [tel, setTel] = useState(() => r?.c.phone || cli?.phone || '')
   const [text, setText] = useState('')
@@ -48,7 +48,7 @@ export function ReciboAbonoModal({ cid, idx }: { cid: string; idx: number }) {
 
   if (!r || !rc) {
     return (
-      <Modal kicker="Remisión de abono" title="Preparando la remisión…" onClose={ui.closeModal}>
+      <Modal kicker={idx === undefined ? 'Estado de cuenta' : 'Remisión de abono'} title="Preparando la remisión…" onClose={ui.closeModal}>
         <span className="text-sm text-taupe">Guardando el abono. La remisión aparece en un momento.</span>
       </Modal>
     )
@@ -61,7 +61,9 @@ export function ReciboAbonoModal({ cid, idx }: { cid: string; idx: number }) {
   const registrar = () => {
     if (enviado) return
     setEnviado(true)
-    log(cid, 'WhatsApp', 'Enviada remisión ' + rc.numero + ' · abono de ' + cop(rc.abono.val) + ' · saldo ' + cop(rc.saldoDespues))
+    log(cid, 'WhatsApp', rc.abono
+      ? 'Enviada remisión ' + rc.numero + ' · abono de ' + cop(rc.abono.val) + ' · saldo ' + cop(rc.saldoDespues)
+      : 'Enviado estado de cuenta ' + rc.numero + ' · saldo ' + cop(rc.saldoDespues))
   }
 
   /** PDF adjunto con el menú de compartir del dispositivo (en iPhone, WhatsApp descarta el archivo si va con texto) */
@@ -85,11 +87,20 @@ export function ReciboAbonoModal({ cid, idx }: { cid: string; idx: number }) {
   }
 
   return (
-    <Modal kicker={'Remisión ' + rc.numero} title={r.c.client} onClose={ui.closeModal}>
+    <Modal kicker={(rc.abono ? 'Remisión ' : 'Estado de cuenta ') + rc.numero} title={r.c.client} onClose={ui.closeModal}>
       <Box>
-        <Row label="Abono" value={cop(rc.abono.val) + (rc.abono.met ? ' · ' + rc.abono.met : '') + ' · ' + fl(rc.abono.date)} />
-        <Row label="Saldo anterior" value={cop(rc.saldoAntes)} />
-        <Row strong label={rc.esUltimo ? 'Así queda el saldo' : 'Saldo después del abono'} value={cop(rc.saldoDespues)} />
+        {rc.abono
+          ? <>
+              <Row label="Abono" value={cop(rc.abono.val) + (rc.abono.met ? ' · ' + rc.abono.met : '') + ' · ' + fl(rc.abono.date)} />
+              <Row label="Saldo anterior" value={cop(rc.saldoAntes)} />
+              <Row strong label={rc.esUltimo ? 'Así queda el saldo' : 'Saldo después del abono'} value={cop(rc.saldoDespues)} />
+            </>
+          : <>
+              <Row label="Valor total" value={cop(r.total)} />
+              <Row label="Abonos" value={cop(r.c.abonos.filter(a => !a.ajuste).reduce((s, a) => s + a.val, 0)) + ' · ' + r.c.abonos.filter(a => !a.ajuste).length + ' abonos'} />
+              {r.hasPlan && r.saldo > 0 && <Row label="Cuotas pendientes" value={r.cu.filter(q => q.paid < q.amount).length + ' de ' + r.cu.length} />}
+              <Row strong label="Saldo pendiente" value={cop(r.saldo)} />
+            </>}
         {r.next && <Row label="Próxima cuota" value={cop(r.next.amount - r.next.paid) + ' · ' + fl(r.next.due)} />}
         {r.saldo <= 0 && <Row label="Estado" value="Cuenta saldada" />}
       </Box>
