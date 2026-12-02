@@ -50,7 +50,6 @@ const aplicadoA = (r: CarRow, a: Abono) =>
 export function reciboMessage(r: CarRow, rc: ReciboAbono, negocio = NEGOCIO) {
   const name = firstName(r.c.client)
   const a = rc.abono
-  const cuotasPag = r.cu.filter(q => q.paid >= q.amount).length
   const apl = aplicadoA(r, a)
   const lines = [
     'Hola' + (name ? ' ' + name : '') + ', confirmamos tu abono en ' + negocio + '.',
@@ -60,19 +59,6 @@ export function reciboMessage(r: CarRow, rc: ReciboAbono, negocio = NEGOCIO) {
   ]
   if (apl) lines.push('Aplicado a: ' + apl)
   lines.push('Saldo anterior: ' + cop(rc.saldoAntes), 'Nuevo saldo: ' + cop(rc.saldoDespues))
-
-  lines.push('', rc.esUltimo ? 'Así queda tu cuenta:' : 'Estado de tu cuenta hoy:')
-  if (r.saldo <= 0) {
-    lines.push('Tu cuenta quedó saldada. ¡Gracias por cumplir con tus pagos!')
-  } else {
-    lines.push('Total: ' + cop(r.total) + ' · abonado ' + cop(r.paid) + ' (' + r.pct + '%)')
-    if (!rc.esUltimo) lines.push('Saldo pendiente: ' + cop(r.saldo))
-    if (r.hasPlan) lines.push('Cuotas pagadas: ' + cuotasPag + ' de ' + r.cu.length)
-    if (r.next) lines.push('Próxima cuota: ' + cop(r.next.amount - r.next.paid) + ' el ' + fecha(r.next.due))
-    const vencidas = r.cu.filter(q => q.paid < q.amount && cuotaStatus(q) === 'ven')
-    if (vencidas.length) lines.push('Pendiente vencido: ' + cop(vencidas.reduce((s, q) => s + q.amount - q.paid, 0)))
-    else lines.push('Vas al día con tus pagos.')
-  }
   lines.push('', 'Adjuntamos la remisión en PDF.')
   return lines.join('\n')
 }
